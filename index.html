@@ -657,6 +657,7 @@ button:not(.dh):active,[role=button]:not(.dh):active,[role=tab]:active,[role=che
 .nt-t::placeholder,.nt-b::placeholder{color:var(--ph)}
 .nt-b{display:block;width:100%;box-sizing:border-box;min-height:48px;font:inherit;font-size:15px;line-height:1.6;padding:2px 0 4px;border:0;outline:0;background:transparent;color:inherit;resize:none;overflow:hidden}
 .nt .ed{opacity:.55}
+.nt-v{font-size:15px;line-height:1.6;padding:2px 0 4px;min-height:24px;white-space:pre-wrap;word-break:break-word;cursor:text}
 .nt-w{flex:none;font-size:12px;font-weight:600;color:var(--muted);padding-top:6px}
 .tlabel{font-size:12px;font-weight:700;color:var(--muted);padding:14px 0 2px;letter-spacing:-.01em}
 .tnote{padding:0 0 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
@@ -2030,21 +2031,23 @@ function noteHTML(t,its){
   ns.forEach(function(n){
     h+='<div class="nt" data-id="'+esc(n.id)+'"><div class="nt-h"><input class="nt-t" data-nf="title" data-nid="'+esc(n.id)+'" maxlength="40" placeholder="주제" value="'+esc(n.title||'')+'"'+ro+'>'
       +(n.createdBy?'<span class="nt-w">'+esc(nameOf(n.createdBy))+'</span>':'')+(canWrite?'<button type="button" class="ib sm ed" data-act="ndel" data-id="'+esc(n.id)+'" aria-label="이 메모 지우기" title="지우기">'+TRASH_SVG+'</button>':'')+'</div>'
-      +'<textarea class="nt-b" data-nf="memo" data-nid="'+esc(n.id)+'" maxlength="2000" rows="2" placeholder="내용 적기"'+ro+'>'+esc(n.memo||'')+'</textarea></div>';
+      +(n.memo&&noteEdit!==n.id?'<div class="nt-v" data-act="nedit" data-id="'+esc(n.id)+'">'+linkify(n.memo)+'</div>'/* 평소엔 웹주소가 눌리는 글로 보여 주고, 글을 누르면 고칠 수 있어요 */
+        :'<textarea class="nt-b" data-nf="memo" data-nid="'+esc(n.id)+'" maxlength="2000" rows="2" placeholder="내용 적기"'+ro+'>'+esc(n.memo||'')+'</textarea>')+'</div>';
   });
   if(!ns.length)h+='<div class="pin-empty">환전, 교통, 준비물처럼 주제별로 적어 두세요</div>';
   return h+'</div>'+(canWrite?'<div class="nsave"><button type="button" class="lb" data-act="nadd">+ 메모 추가</button></div>':'');
 }
 noteHTML.mv={};
-var noteFocus=null;
+var noteFocus=null,noteEdit=null;
 function saveNoteField(el){
   var id=el.dataset.nid,f=el.dataset.nf,it=items.filter(function(i){return i.id===id;})[0];if(!it||!canWrite)return;
   var v=f==='title'?el.value.trim():el.value;if((it[f]||'')===v)return;
   var d={};d[f]=v;it[f]=v;return db.doc('items/'+id).update(d);
 }
 function growNote(el){el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';}
-document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.nf)setTimeout(function(){saveNoteField(t);},0);});/* 다음 칸으로 포커스가 옮겨 간 뒤에 저장해요 (다시 그려도 쓰던 칸이 유지돼요) */
+document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.nf)setTimeout(function(){saveNoteField(t);if(t.dataset.nf==='memo'&&noteEdit===t.dataset.nid&&document.activeElement!==t){noteEdit=null;render();}},0);});/* 다음 칸으로 포커스가 옮겨 간 뒤에 저장해요 (다시 그려도 쓰던 칸이 유지돼요) */
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('nt-b'))growNote(t);});
+document.addEventListener('focusin',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('nt-b'))noteEdit=t.dataset.nid;});
 document.addEventListener('keydown',function(e){var t=e.target;if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&t&&t.classList&&t.classList.contains('nt-t')){e.preventDefault();var b=t.closest('.nt').querySelector('.nt-b');if(b)b.focus();}});
 function addNote(){
   if(!canWrite||!tripId)return;var ref=db.collection('items').doc();noteFocus=ref.id;memoOpen=true;
@@ -2966,6 +2969,7 @@ document.addEventListener('click',function(e){
   else if(a==='info'){infoOpen=!infoOpen;render();}
   else if(a==='memo'){memoOpen=!memoOpen;render();}
   else if(a==='nadd'){addNote();}
+  else if(a==='nedit'){if(!canWrite)return;noteEdit=el.dataset.id;render();var tb=app.querySelector('.nt-b[data-nid="'+noteEdit+'"]');if(tb){tb.focus();try{tb.setSelectionRange(tb.value.length,tb.value.length);}catch(x){}}}
   else if(a==='ndel'){delNote(el.dataset.id);}
   else if(a==='tmode'){transMode=el.getAttribute('data-m')||'';render();}
   else if(a==='add'){if(canWrite)openItemForm({section:el.dataset.sec});}
