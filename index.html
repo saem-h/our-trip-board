@@ -1528,9 +1528,10 @@ function gAnchor(cb){var a=anchorName()||((trip()||{}).name||'');if(!a)return cb
 function krAddr(a){return /[가-힣]/.test(a||'')&&/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|[가-힣]+(시|군|구)\s)/.test(a||'');}
 function inKR(g){return g&&+g.y>33&&+g.y<39&&+g.x>124&&+g.x<132;}
 function gLocate(i,cb){
-  var kr=!i.pseudo&&i.section==='stop'&&krAddr(i.addr);
+  /* 주소 없이 이름만 온 카카오 링크(예: [카카오맵] OO아파트)는 그 이름(q)으로 찾아요 */
+  var kr=!i.pseudo&&i.section==='stop'&&(krAddr(i.addr)||!i.addr&&/[가-힣]/.test(i.q||''));
   if(i.geo&&i.geo.g&&!(kr&&!inKR(i.geo)))return cb({x:+i.geo.x,y:+i.geo.y,a:i.addr||''});
-  gAnchor(function(an){if(kr)an=null;var q=(i.addr||geoQuery(i)),k='gg:'+(kr?'kr':(anchorName()||''))+'|'+q;
+  gAnchor(function(an){if(kr)an=null;var q=(i.addr||(i.section==='stop'&&i.q)||geoQuery(i)),k='gg:'+(kr?'kr':(anchorName()||''))+'|'+q;
     memo(k,function(done){gSearch(q,an,done);},function(v){cb(v||0);
       /* 찾은 위치를 보드에 저장해서 다른 사람도 다시 찾지 않게 */
       var fid=i.pseudo?i.sid:i.id;if(v&&fid&&db&&canWrite&&!i.rent&&i.section!=='transport'){var o={geo:{x:v.x,y:v.y,g:1}};if(!i.addr&&v.a)o.addr=v.a;db.doc('items/'+fid).update(o).catch(function(){});}
@@ -1933,7 +1934,7 @@ function schedAll(conf){
   });
   return sched;
 }
-function stopLoc(i){return !!((i.geo&&i.geo.x)||i.addr);}
+function stopLoc(i){return !!((i.geo&&i.geo.x)||i.addr||i.q);}
 function renderTimeline(t,its){
   var conf=its.filter(function(i){return isConf(i)&&!secOf(i.section).check;});
   var stays=conf.filter(function(i){return i.section==='stay';});
@@ -3141,10 +3142,10 @@ var saveStop=guarded(function(d,txt,tm,ad){
   if(st&&!ad)return go(st.title,{kind:'stay',sid:st.id,addr:st.addr||'',geo:st.geo&&st.geo.x?st.geo:null,link:safeUrl(st.link)||''});
   /* 주소 칸에 구글맵·카카오맵 링크를 붙여도 돼요: 이름은 적은 그대로, 위치·링크만 가져와요 */
   if(!sh&&ash){if(isGmap(ash.url)){toast('구글 지도에서 불러오는 중…');gplace(ash.url,function(gp){go(txt,{link:ash.url,addr:(gp&&gp.addr)||ash.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null});});return;}
-    return go(txt,{link:ash.url,addr:ash.addr||''});}
+    return go(txt,{link:ash.url,addr:ash.addr||'',q:!ash.addr&&ash.name||''});}
   if(!sh)return go(txt,{addr:ad||''});
   if(isGmap(sh.url)){toast('구글 지도에서 불러오는 중…');gplace(sh.url,function(gp){go((gp&&gp.name)||sh.name||'지도 링크 장소',{link:sh.url,addr:(gp&&gp.addr)||sh.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null});});return;}
-  return go(sh.name||'지도 링크 장소',{link:sh.url,addr:sh.addr||''});
+  return go(sh.name||'지도 링크 장소',{link:sh.url,addr:sh.addr||'',q:!sh.addr&&sh.name||''});
 });
 /* 주소 칸에 지도 링크를 붙이면 장소 이름을 바로 채워요 (비어 있을 때만, 채운 뒤에도 고칠 수 있어요) */
 document.addEventListener('input',function(e){if(!e.target||e.target.id!=='f-sta')return;var v=e.target.value,sh=parseShare(v),nf=document.getElementById('f-stn');if(!sh||!nf)return;
@@ -3156,12 +3157,13 @@ document.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposi
 var editStop=guarded(function(id,name,tm,ad,orig){
   var o={title:String(name).slice(0,80),time:tm||''};
   function fin(x){Object.assign(o,x||{});toast('고쳤어요');return db.doc('items/'+id).update(o);}
-  if(ad===orig)return fin();
-  var sh=ad?parseShare(ad):null,base={kind:'',sid:'',geo:null,link:'',addr:''};
+  var cur=items.filter(function(x){return x.id===id;})[0]||{};
+  if(ad===orig&&(!ad||cur.geo&&cur.geo.x))return fin();
+  var sh=ad?parseShare(ad):null,base={kind:'',sid:'',geo:null,link:'',addr:'',q:''};
   if(!ad)return fin(base);
   if(!sh)return fin(Object.assign(base,{addr:ad}));
   if(isGmap(sh.url)){gplace(sh.url,function(gp){fin(Object.assign(base,{link:sh.url,addr:(gp&&gp.addr)||sh.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null}));});return;}
-  return fin(Object.assign(base,{link:sh.url,addr:sh.addr||''})).then(function(){if(sh.name||/place\.map\.kakao\.com\/(?:m\/)?\d+/.test(sh.url)){if(!sh.name)sh.name=o.title;quickGeo(id,sh);}});
+  return fin(Object.assign(base,{link:sh.url,addr:sh.addr||'',q:!sh.addr&&sh.name||''})).then(function(){if(sh.name||/place\.map\.kakao\.com\/(?:m\/)?\d+/.test(sh.url)){if(!sh.name)sh.name=o.title;quickGeo(id,sh);}});
 });
 var setItemTime=guarded(function(id,v){return db.doc('items/'+id).update({time:v});});
 var setStayTime=guarded(function(key,v){var sid=key.slice(2),f=key.charAt(1)==='i'?'cinPlan':'coutPlan',o={};o[f]=v;return db.doc('items/'+sid).update(o);});
