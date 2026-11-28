@@ -1845,16 +1845,23 @@ function wxSpotFor(t,d,dd,stays,its){
   if(!p)its.some(function(i){return p=g(i);});
   return p;
 }
-function renderTimeline(t,its){
-  var conf=its.filter(function(i){return isConf(i)&&!secOf(i.section).check;});
+/* 타임라인에 보이는 일정 전부: 교통·맛집 등 + 렌터카 반납 + 숙소 체크인/체크아웃 */
+function schedAll(conf){
   var stays=conf.filter(function(i){return i.section==='stay';});
   var sched=conf.filter(function(i){return secOf(i.section).sched;});
-  var cnt=sched.length;
   sched.slice().forEach(function(r){if(r.section==='transport'&&r.mode==='rent'&&r.rdate)sched.push({pseudo:true,rent:true,place:r.to||r.from||'렌터카',id:'rr'+r.id,title:'렌터카 반납'+(r.name?' · '+r.name:''),time:r.arrive||'',plan:r.arrive||'',base:r.to||'',date:r.rdate,createdAt:r.createdAt||0});});
   stays.forEach(function(st){
     if(st.checkin)sched.push({pseudo:true,ord:st.ordIn,place:st.title,id:'si'+st.id,sid:st.id,addr:st.addr,geo:st.geo,title:'체크인 · '+st.title,time:st.cinPlan||st.cinTime||'',plan:st.cinPlan||'',base:st.cinTime?st.cinTime+'부터':'',date:st.checkin,createdAt:st.createdAt||0});
     if(st.checkout)sched.push({pseudo:true,ord:st.ordOut,place:st.title,id:'so'+st.id,sid:st.id,addr:st.addr,geo:st.geo,title:'체크아웃 · '+st.title,time:st.coutPlan||st.coutTime||'',plan:st.coutPlan||'',base:st.coutTime?st.coutTime+'까지':'',date:st.checkout,createdAt:st.createdAt||0});
   });
+  return sched;
+}
+function renderTimeline(t,its){
+  var conf=its.filter(function(i){return isConf(i)&&!secOf(i.section).check;});
+  var stays=conf.filter(function(i){return i.section==='stay';});
+  var sched=conf.filter(function(i){return secOf(i.section).sched;});
+  var cnt=sched.length;
+  sched=schedAll(conf);
   var h='<aside class="tl"><div class="tl-h"><span class="en">timeline</span><b>확정 일정</b><em>'+cnt+'개</em></div>';
   var tdn=todayDayOf(t),sel=tlMode!=null?tlMode:(tdn?String(tdn):'all'),nDays=t.days||2;
   if(sel!=='all'&&(parseInt(sel,10)<1||parseInt(sel,10)>nDays))sel='all';
@@ -2044,13 +2051,15 @@ function summaryHTML(t,its){
 /* 여행 중이면 맨 위에 얇은 한 줄: 오늘 다음 일정 + 길찾기 */
 function todayBand(t,its){
   var dn=todayDayOf(t);if(!dn)return '';
-  var list=sortDay(its.filter(function(i){var s=secOf(i.section);return isConf(i)&&s.sched&&!s.check&&!s.fixed&&effDay(i,t)===dn;}));
+  /* 타임라인과 같은 목록·같은 순서(교통, 숙소 체크인 포함)에서, 시간이 이미 지난 마지막 일정의 바로 다음 것을 보여 줘요 */
+  var list=sortDay(schedAll(its.filter(function(i){return isConf(i)&&!secOf(i.section).check;})).filter(function(i){return effDay(i,t)===dn;}));
   if(!list.length)return '';
-  var now=new Date(),cur=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
-  var nx=list.filter(function(i){return i.time&&i.time>=cur;})[0]||list[0];
+  var now=new Date(),cur=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2),last=-1;
+  list.forEach(function(i,k){if(i.time&&i.time<cur)last=k;});
+  var nx=list[last+1];if(!nx)return '';
   var when=nx.time?nx.time:(nx.slot?slotName(nx.slot):'');
-  var go=evLink(nx);
-  return '<div class="tday"><span class="tday-k">다음</span><span class="tday-t">'+(when?'<b>'+esc(when)+'</b> ':'')+esc(nx.title)+'</span>'
+  var go=evLink(nx),ttl=nx.mode==='rent'&&!nx.pseudo?'렌터카 픽업'+(nx.name?' · '+nx.name:''):nx.title;
+  return '<div class="tday"><span class="tday-k">다음</span><span class="tday-t">'+(when?'<b>'+esc(when)+'</b> ':'')+esc(ttl)+'</span>'
     +'<a class="tday-go" href="'+esc(go)+'" target="_blank" rel="noopener noreferrer">길찾기</a></div>';
 }
 function render(){
