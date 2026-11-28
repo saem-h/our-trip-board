@@ -1064,10 +1064,22 @@ function rtFind(i,p){if(p||!i||!abroad()||!window.TB_GMAP||i.rent||i.section==='
 /* 국내 여행: 카카오모빌리티 길찾기(차 길)로 재요. 걸어서는 같은 길 거리를 걷는 속도(분당 70m)로 계산해요. 대중교통 길찾기는 국내에선 없어서 차로 재요 */
 var rtOffK=false;
 function rtKakao(){return !abroad()&&!!window.TB_KREST;}
+/* 교통(버스·기차·비행기): 출발지·도착지 위치를 따로 한 번 찾아 저장해요(gp.from/gp.to).
+   앞 구간은 출발지까지, 뒤 구간은 도착지에서 재요. 비행기는 '공항'을 붙여 찾아요 */
+function rtIsT(i){return i&&!i.pseudo&&i.section==='transport';}
+function rtTQ(i,end){var q=String((end==='to'&&i.mode==='rent'?i.from:i[end])||'').trim();if(q&&i.mode==='plane'&&!/공항|airport|空港/i.test(q))q+=' 공항';return q;}
+function rtTP(i,end){var q=rtTQ(i,end);if(!q)return null;var g=i.gp&&i.gp[end];if(g&&g.n===q&&g.x)return {x:+g.x,y:+g.y};rtTFind(i,end,q);return null;}
+var rtTBusy={};
+function rtTFind(i,end,q){var k=i.id+'|'+end+'|'+q;if(rtTBusy[k]||!db||!canWrite)return;rtTBusy[k]=1;
+  function save(v){if(!v||!v.x)return;var o={};o[end]={x:+v.x,y:+v.y,n:q};db.doc('items/'+i.id).update({gp:o}).catch(function(){});}
+  if(abroad()&&window.TB_GMAP)return gReady(function(){gAnchor(function(an){if(i.mode==='plane')an=null;/* 공항은 여행지 근처로 치우치지 않게 */memo('gt:'+(an?anchorName()||'':'')+'|'+q,function(done){gSearch(q,an,done);},save);});});
+  if(window.TB_KAKAO)kakaoReady(function(){memo('kt:'+q,function(done){try{new kakao.maps.services.Places().keywordSearch(q,function(r,st){done(st===kakao.maps.services.Status.OK&&r.length?{x:+r[0].x,y:+r[0].y}:0);});}catch(e){done(0);}},save);});
+}
 function rtHtml(t,its,a,b){
   if(!b||!(useGmap()||rtKakao()))return '';
-  var pa=rtLL(a),pb=rtLL(b);if(!pa||!pb){rtFind(a,pa);rtFind(b,pb);return '';}
-  var c=rtCrow(pa,pb);if(c<40)return '';
+  var ta=rtIsT(a),tb=rtIsT(b),pa=ta?rtTP(a,'to'):rtLL(a),pb=tb?rtTP(b,'from'):rtLL(b);if(!pa||!pb){if(!ta)rtFind(a,pa);if(!tb)rtFind(b,pb);return '';}
+  /* 같은 곳(공항 → 그 공항 비행기, 버스 내려서 바로 앞)은 안 보여요. 공항은 넓어서 3km 안이면 같은 곳으로 봐요 */
+  var c=rtCrow(pa,pb);if(c<40||c<3000&&(ta&&a.mode==='plane'||tb&&b.mode==='plane'))return '';
   var car=its.some(function(i){return i.section==='transport'&&i.mode==='rent';});
   /* 구간을 누르면 이동 방법(도보·대중교통·택시·차)을 직접 고를 수 있어요. 택시는 차 길로 재요 */
   /* 해외 여행이어도 한국 안 구간(우리집 → 공항 등)은 카카오 길찾기로 재요 */
