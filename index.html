@@ -1075,7 +1075,7 @@ function rtHtml(t,its,a,b){
   var m=pick||(c<=RT_WALK?'w':(car||kk)?'d':'t'),km=kk?'k':m==='x'?'d':m,k=rtKey(pa,pb,km),v=(t.rt&&t.rt[k])||t['rt.'+k]||rtMem[k];
   if(!v){rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));return '';}
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
-  var lab=m==='x'?'택시':RT_NAME[v[2]||m],txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1]):lab+' 길 없음';
+  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m],txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1]):lab+' 길 없음';
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
   if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
   return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
@@ -1528,7 +1528,11 @@ function gSearch(q,an,cb){
 function gAnchor(cb){var a=anchorName()||((trip()||{}).name||'');if(!a)return cb(null);memo('gga:'+a,function(done){gSearch(a,null,done);},cb);}
 /* 직접 넣은 장소(우리집 등)의 한국 주소는 여행지(후쿠오카) 근처로 찾지 않아요. 예전에 그렇게 잘못 잡힌 위치는 다시 찾아요 */
 function krAddr(a){return /[가-힣]/.test(a||'')&&/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|[가-힣]+(시|군|구)\s)/.test(a||'');}
-function inKR(g){return g&&+g.y>33&&+g.y<39&&+g.x>124&&+g.x<132;}
+/* 한국 안인지: 네모 하나로 재면 후쿠오카·유후인(규슈)까지 들어가서, 제주·남해안·동해안·울릉도를 나눠서 봐요 */
+function inKR(g){if(!g)return false;var y=+g.y,x=+g.x;if(!(x>=124.5&&y<=38.7&&y>=33))return false;
+  if(y>37.2&&y<37.6&&x>130.7&&x<131.95)return true;/* 울릉도·독도 */
+  if(y<34)return x<=127.5;/* 제주·남쪽 섬 (고토 열도·히라도는 빼요) */
+  return x<=129.6&&!(x>=129.15&&y<34.75);/* 부산·포항까지, 쓰시마는 빼요 */}
 function gLocate(i,cb){
   /* 주소 없이 이름만 온 카카오 링크(예: [카카오맵] OO아파트)는 그 이름(q)으로 찾아요 */
   var kr=!i.pseudo&&i.section==='stop'&&(krAddr(i.addr)||!i.addr&&/[가-힣]/.test(i.q||''));
