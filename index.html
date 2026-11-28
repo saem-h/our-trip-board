@@ -1093,7 +1093,9 @@ function rtHtml(t,its,a,b){
   /* 일본 택시: 구글은 요금을 안 줘서 규슈 소형 택시 요금으로 대충 계산해요 (기본 700엔·1.5km, 그 뒤 300m마다 100엔, 막힘 조금 더해서) */
   var fare=m!=='x'||!(v[0]>0)?'':kk?(v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원 예상':''):abroad()?' · 약 '+(Math.round((700+Math.ceil(Math.max(0,v[0]-1500)/300)*100)*1.05/100)*100).toLocaleString('ko-KR')+'엔 예상':'';
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
-  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
+  /* 예전에 노선 없이 저장된 대중교통 구간은 한 번 다시 물어요 */
+  if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
+  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?(v[2]==='t'&&v[4]?v[4]+' ·':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
   if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
   return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
@@ -1101,12 +1103,17 @@ function rtHtml(t,its,a,b){
 function rtWhen(t,b){if(!t.startDate)return '';var d=addDays(t.startDate,Math.max(1,effDay(b,t)||1)-1),tm=/^\d\d:\d\d$/.test(b.time||'')?b.time:'10:00',x=new Date(d+'T'+tm+':00');if(isNaN(x)||x.getTime()<Date.now()+60000)x=new Date(Date.now()+120000);return x.toISOString();}
 function rtAsk(tid,a,b,m,k,when){if((m==='k'?rtOffK:rtOff)||rtBusy[k])return;rtBusy[k]=1;rtQ.push([tid,a,b,m,k,when]);rtPump();}
 function rtPump(){while(rtRun<2&&rtQ.length){var q=rtQ.shift();if(q[3]==='k'?rtOffK:rtOff){delete rtBusy[q[4]];continue;}rtRun++;rtOne(q);}}
+/* 대중교통: 탈것 종류와 노선 이름을 이어 붙여요. 예) 지하철 공항선 → 버스 */
+var RT_VEH={SUBWAY:'지하철',METRO_RAIL:'지하철',BUS:'버스',INTERCITY_BUS:'버스',TROLLEYBUS:'버스',SHARE_TAXI:'버스',RAIL:'기차',HEAVY_RAIL:'기차',COMMUTER_TRAIN:'기차',LONG_DISTANCE_TRAIN:'기차',HIGH_SPEED_TRAIN:'고속열차',TRAM:'트램',LIGHT_RAIL:'경전철',MONORAIL:'모노레일',FERRY:'배',CABLE_CAR:'케이블카',GONDOLA_LIFT:'케이블카',FUNICULAR:'케이블카'};
+function rtLines(x){var o=[];((x.legs&&x.legs[0]&&x.legs[0].steps)||[]).forEach(function(st){var l=st.transitDetails&&st.transitDetails.transitLine;if(!l)return;
+  var v=RT_VEH[l.vehicle&&l.vehicle.type]||'대중교통',n=String(l.nameShort||l.name||'').trim();if(n.length>14)n=n.slice(0,13)+'…';var t=v+(n&&n!==v?' '+n:'');if(o[o.length-1]!==t)o.push(t);});
+  return o.join(' → ');}
 function rtCall(a,b,m,when){
   if(m==='k')return fetch('https://apis-navi.kakaomobility.com/v1/directions?origin='+a.x+','+a.y+'&destination='+b.x+','+b.y+'&priority=RECOMMEND&summary=true',{headers:{Authorization:'KakaoAK '+window.TB_KREST}})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&(j.msg||j.message))||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.result_code===0&&x.summary&&x.summary.distance?[x.summary.distance,x.summary.duration||0,'d',(x.summary.fare&&x.summary.fare.taxi)||0]:null;});});
-  return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'},
+  return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'+(m==='t'?',routes.legs.steps.transitDetails.transitLine.vehicle.type,routes.legs.steps.transitDetails.transitLine.nameShort,routes.legs.steps.transitDetails.transitLine.name':'')},
     body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:{w:'WALK',d:'DRIVE',t:'TRANSIT'}[m],departureTime:m==='t'&&when?when:undefined,languageCode:'ko'})})
-  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?[x.distanceMeters,parseInt(x.duration,10)||0,m]:null;});});
+  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?(m==='t'?[x.distanceMeters,parseInt(x.duration,10)||0,m,0,rtLines(x)]:[x.distanceMeters,parseInt(x.duration,10)||0,m]):null;});});
 }
 function rtOne(q){var tid=q[0],a=q[1],b=q[2],m=q[3],k=q[4],when=q[5];
   /* 대중교통 길이 없으면(밤늦게, 노선 없음) 차로 한 번 더 재요 */
