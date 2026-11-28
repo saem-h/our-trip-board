@@ -1096,6 +1096,7 @@ function rtHtml(t,its,a,b){
   var fare=m!=='x'||!(v[0]>0)?'':kk?(v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원 예상':''):abroad()?' · 약 '+(Math.round((700+Math.ceil(Math.max(0,v[0]-1500)/300)*100)*1.05/100)*100).toLocaleString('ko-KR')+'엔 예상':'';
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
   /* 예전에 노선 없이 저장된 대중교통 구간은 한 번 다시 물어요 */
+  if(!kk&&v[2]!=='t'&&rtTr(v[2])&&v[0]>0&&v[4]===''&&!rtBusy[k+'#f']){rtBusy[k+'#f']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',wk=rtTr(v[2])&&v[4]==='',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':wk?'도보':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare+(wk?' (걷는 게 빨라요)':''):lab+' 길 없음';/* 대중교통으로 물었는데 탈 게 없으면 구글이 걷는 길만 줘요 */
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
@@ -1119,7 +1120,8 @@ function rtCall(a,b,m,when){
 }
 function rtOne(q){var tid=q[0],a=q[1],b=q[2],m=q[3],k=q[4],when=q[5];
   /* 대중교통 길이 없으면(밤늦게, 노선 없음) 차로 한 번 더 재요 */
-  rtCall(a,b,m,when).then(function(v){return v;}).then(function(v){
+  /* 지하철·버스·기차만 골랐는데 그걸로 갈 길이 없어서 걷는 길만 오면, 아무 대중교통으로 한 번 더 재요 (예: 하카타 버스터미널 → 나카스카와바타는 버스) */
+  rtCall(a,b,m,when).then(function(v){if(v&&m!=='t'&&rtTr(m)&&!v[4])return rtCall(a,b,'t',when).then(function(w){return w&&w[4]?w:v;});return v;}).then(function(v){
     v=v||[-1,0,m];rtMem[k]=v;
     if(db&&canWrite){rtPend[k]=v;clearTimeout(rtT);rtT=setTimeout(function(){var o=rtPend;rtPend={};if(trip()&&trip().id===tid){var u={rt:{}};Object.keys(o).forEach(function(kk){u.rt[kk]=o[kk];});db.doc('trips/'+tid).update(u).catch(function(){});}},800);}
     else{clearTimeout(rtT);rtT=setTimeout(render,300);}
