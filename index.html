@@ -1512,9 +1512,13 @@ function gSearch(q,an,cb){
   google.maps.places.Place.searchByText(o).then(function(r){var p=r&&r.places&&r.places[0];cb(p&&p.location?{x:p.location.lng(),y:p.location.lat(),a:p.formattedAddress||''}:0);},function(){cb(0);});
 }
 function gAnchor(cb){var a=anchorName()||((trip()||{}).name||'');if(!a)return cb(null);memo('gga:'+a,function(done){gSearch(a,null,done);},cb);}
+/* 직접 넣은 장소(우리집 등)의 한국 주소는 여행지(후쿠오카) 근처로 찾지 않아요. 예전에 그렇게 잘못 잡힌 위치는 다시 찾아요 */
+function krAddr(a){return /[가-힣]/.test(a||'')&&/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|[가-힣]+(시|군|구)\s)/.test(a||'');}
+function inKR(g){return g&&+g.y>33&&+g.y<39&&+g.x>124&&+g.x<132;}
 function gLocate(i,cb){
-  if(i.geo&&i.geo.g)return cb({x:+i.geo.x,y:+i.geo.y,a:i.addr||''});
-  gAnchor(function(an){var q=(i.addr||geoQuery(i)),k='gg:'+(anchorName()||'')+'|'+q;
+  var kr=!i.pseudo&&i.section==='stop'&&krAddr(i.addr);
+  if(i.geo&&i.geo.g&&!(kr&&!inKR(i.geo)))return cb({x:+i.geo.x,y:+i.geo.y,a:i.addr||''});
+  gAnchor(function(an){if(kr)an=null;var q=(i.addr||geoQuery(i)),k='gg:'+(kr?'kr':(anchorName()||''))+'|'+q;
     memo(k,function(done){gSearch(q,an,done);},function(v){cb(v||0);
       /* 찾은 위치를 보드에 저장해서 다른 사람도 다시 찾지 않게 */
       var fid=i.pseudo?i.sid:i.id;if(v&&fid&&db&&canWrite&&!i.rent&&i.section!=='transport'){var o={geo:{x:v.x,y:v.y,g:1}};if(!i.addr&&v.a)o.addr=v.a;db.doc('items/'+fid).update(o).catch(function(){});}
