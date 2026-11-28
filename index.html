@@ -655,6 +655,7 @@ button:not(.dh):active,[role=button]:not(.dh):active,[role=tab]:active,[role=che
 .nt-t::placeholder,.nt-b::placeholder{color:var(--ph)}
 .nt-b{display:block;width:100%;box-sizing:border-box;min-height:48px;font:inherit;font-size:15px;line-height:1.6;padding:2px 0 4px;border:0;outline:0;background:transparent;color:inherit;resize:none;overflow:hidden}
 .nt .ed{opacity:.55}
+.nt-w{flex:none;font-size:12px;font-weight:600;color:var(--muted);padding-top:6px}
 .tlabel{font-size:12px;font-weight:700;color:var(--muted);padding:14px 0 2px;letter-spacing:-.01em}
 .tnote{padding:0 0 14px;border-bottom:1px solid var(--line);margin-bottom:6px}
 .tnote textarea{display:block;width:100%;box-sizing:border-box;min-height:64px;font:inherit;font-size:15px;line-height:1.6;padding:8px 0;border:0;outline:0;background:transparent;color:inherit;resize:none}
@@ -2020,7 +2021,7 @@ function noteHTML(t,its){
   var ns=notesOf(its),ro=canWrite?'':' readonly',h='<div class="tlabel">메모</div><div class="nts">';
   ns.forEach(function(n){
     h+='<div class="nt" data-id="'+esc(n.id)+'"><div class="nt-h"><input class="nt-t" data-nf="title" data-nid="'+esc(n.id)+'" maxlength="40" placeholder="주제" value="'+esc(n.title||'')+'"'+ro+'>'
-      +(canWrite?'<button type="button" class="ib sm ed" data-act="ndel" data-id="'+esc(n.id)+'" aria-label="이 메모 지우기" title="지우기">'+TRASH_SVG+'</button>':'')+'</div>'
+      +(n.createdBy?'<span class="nt-w">'+esc(nameOf(n.createdBy))+'</span>':'')+(canWrite?'<button type="button" class="ib sm ed" data-act="ndel" data-id="'+esc(n.id)+'" aria-label="이 메모 지우기" title="지우기">'+TRASH_SVG+'</button>':'')+'</div>'
       +'<textarea class="nt-b" data-nf="memo" data-nid="'+esc(n.id)+'" maxlength="2000" rows="2" placeholder="내용 적기"'+ro+'>'+esc(n.memo||'')+'</textarea></div>';
   });
   if(!ns.length)h+='<div class="pin-empty">환전, 교통, 준비물처럼 주제별로 적어 두세요</div>';
