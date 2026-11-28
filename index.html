@@ -1916,9 +1916,10 @@ function wxPaint(){document.querySelectorAll('.wxi[data-date]').forEach(function
 function wxDatesOf(t,d){var x=new Date(pd(t.startDate)+(d-1)*86400000);return x.getUTCFullYear()+'-'+('0'+(x.getUTCMonth()+1)).slice(-2)+'-'+('0'+x.getUTCDate()).slice(-2);}
 function wxSpotFor(t,d,dd,stays,its){
   var date=wxDatesOf(t,d),g=function(i){return i&&i.geo&&i.geo.x&&i.geo.y?{x:+i.geo.x,y:+i.geo.y}:null;},p=null;
-  dd.some(function(i){return p=g(i);});
+  /* 날씨는 여행지 기준: 직접 넣은 장소(우리집 등)는 빼고 봐요 */
+  dd.some(function(i){return i.section!=='stop'&&(p=g(i));});
   if(!p)stays.some(function(s){if(s.checkin&&s.checkin<=date&&(!s.checkout||date<=s.checkout))return p=g(s);return false;});
-  if(!p)its.some(function(i){return p=g(i);});
+  if(!p)its.some(function(i){return i.section!=='stop'&&(p=g(i));});
   return p;
 }
 /* 타임라인에 보이는 일정 전부: 교통·맛집 등 + 렌터카 반납 + 숙소 체크인/체크아웃 */
