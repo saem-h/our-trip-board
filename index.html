@@ -1070,11 +1070,11 @@ function rtIsT(i){return i&&!i.pseudo&&i.section==='transport';}
 /* 버스는 '하카타'처럼 동네 이름만 있으면 그 동네 한가운데가 아니라 버스터미널로 찾아요 */
 function rtTQ(i,end){var q=String((end==='to'&&i.mode==='rent'?i.from:i[end])||'').trim();if(q&&i.mode==='plane'&&!/공항|airport|空港/i.test(q))q+=' 공항';
   if(q&&i.mode==='bus'&&!/터미널|버스|정류|센터|역|공항|호텔|terminal|bus|station|airport|ターミナル|バス|駅|空港/i.test(q))q+=' 버스터미널';return q;}
-function rtTP(i,end){var q=rtTQ(i,end);if(!q)return null;var g=i.gp&&i.gp[end];if(g&&g.n===q&&g.x)return {x:+g.x,y:+g.y};rtTFind(i,end,q);return null;}
+function rtTP(i,end){var q=rtTQ(i,end);if(!q)return null;var g=i.gp&&i.gp[end];if(g&&g.n===q&&g.v===2&&g.x)return {x:+g.x,y:+g.y};rtTFind(i,end,q);return null;}
 var rtTBusy={};
 function rtTFind(i,end,q){var k=i.id+'|'+end+'|'+q;if(rtTBusy[k]||!db||!canWrite)return;rtTBusy[k]=1;
-  function save(v){if(!v||!v.x)return;var o={};o[end]={x:+v.x,y:+v.y,n:q};db.doc('items/'+i.id).update({gp:o}).catch(function(){});}
-  if(abroad()&&window.TB_GMAP)return gReady(function(){gAnchor(function(an){if(i.mode==='plane')an=null;/* 공항은 여행지 근처로 치우치지 않게 */memo('gt:'+(an?anchorName()||'':'')+'|'+q,function(done){gSearch(q,an,done);},save);});});
+  function save(v){if(!v||!v.x)return;var o={};o[end]={x:+v.x,y:+v.y,n:q,v:2};db.doc('items/'+i.id).update({gp:o}).catch(function(){});}
+  if(abroad()&&window.TB_GMAP)return gReady(function(){gAnchor(function(an){if(i.mode==='plane')an=null;/* 공항은 여행지 근처로 치우치지 않게 */var ty=gTy(i);memo('gt:'+(an?anchorName()||'':'')+'|'+q+(ty?'|'+ty:''),function(done){gSearch(q,an,done,ty);},save);});});
   if(window.TB_KAKAO)kakaoReady(function(){memo('kt:'+q,function(done){try{new kakao.maps.services.Places().keywordSearch(q,function(r,st){done(st===kakao.maps.services.Status.OK&&r.length?{x:+r[0].x,y:+r[0].y}:0);});}catch(e){done(0);}},save);});
 }
 function rtHtml(t,its,a,b){
@@ -1538,11 +1538,15 @@ function gHours(wd){
 function gSearchN(q,cb,near){var done=false,t=setTimeout(function(){if(!done){done=true;cb(0);}},8000);
   var o={textQuery:q,maxResultCount:1,language:'ko'};if(near)o.locationBias={center:{lat:near.y,lng:near.x},radius:300};
   google.maps.places.Place.searchByText(Object.assign(o,{fields:['displayName','location','formattedAddress','primaryTypeDisplayName','types','regularOpeningHours']})).then(function(r){var p=r&&r.places&&r.places[0];if(done)return;done=true;clearTimeout(t);cb(p&&p.location?{n:p.displayName||'',x:p.location.lng(),y:p.location.lat(),a:p.formattedAddress||'',t:gKindT(p.types,p.primaryTypeDisplayName),h:gHours(p.regularOpeningHours&&p.regularOpeningHours.weekdayDescriptions),ty:p.types||[]}:0);},function(){if(!done){done=true;clearTimeout(t);cb(0);}});}
-function gSearch(q,an,cb){
+/* ty: 교통이면 그 종류(버스터미널·기차역·공항)만 찾아요. 못 찾으면 종류 없이 한 번 더 */
+function gSearch(q,an,cb,ty){
   var o={textQuery:q,fields:['location','formattedAddress'],maxResultCount:1,language:'ko'};
   if(an)o.locationBias={center:{lat:an.y,lng:an.x},radius:50000};
-  google.maps.places.Place.searchByText(o).then(function(r){var p=r&&r.places&&r.places[0];cb(p&&p.location?{x:p.location.lng(),y:p.location.lat(),a:p.formattedAddress||''}:0);},function(){cb(0);});
+  if(ty)o.includedType=ty;
+  google.maps.places.Place.searchByText(o).then(function(r){var p=r&&r.places&&r.places[0];if(!(p&&p.location)&&ty)return gSearch(q,an,cb);cb(p&&p.location?{x:p.location.lng(),y:p.location.lat(),a:p.formattedAddress||''}:0);},function(){if(ty)return gSearch(q,an,cb);cb(0);});
 }
+var GT_TYPE={bus:'bus_station',train:'train_station',plane:'airport'};
+function gTy(i){return i&&!i.pseudo&&i.section==='transport'?GT_TYPE[i.mode]||'':'';}
 function gAnchor(cb){var a=anchorName()||((trip()||{}).name||'');if(!a)return cb(null);memo('gga:'+a,function(done){gSearch(a,null,done);},cb);}
 /* 직접 넣은 장소(우리집 등)의 한국 주소는 여행지(후쿠오카) 근처로 찾지 않아요. 예전에 그렇게 잘못 잡힌 위치는 다시 찾아요 */
 function krAddr(a){return /[가-힣]/.test(a||'')&&/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주|[가-힣]+(시|군|구)\s)/.test(a||'');}
@@ -1571,8 +1575,8 @@ function krLocate(i,cb){var done=false,t=setTimeout(function(){if(!done){done=tr
   }catch(e){fin(0);}});
 }
 function gLocate2(i,cb,kr){
-  gAnchor(function(an){if(kr)an=null;var q=(i.addr||(i.section==='stop'&&i.q)||geoQuery(i)),k='gg:'+(kr?'kr':(anchorName()||''))+'|'+q;
-    memo(k,function(done){gSearch(q,an,done);},function(v){cb(v||0);
+  gAnchor(function(an){if(kr)an=null;var q=(i.addr||(i.section==='stop'&&i.q)||geoQuery(i)),ty=gTy(i),k='gg:'+(kr?'kr':(anchorName()||''))+'|'+q+(ty?'|'+ty:'');
+    memo(k,function(done){gSearch(q,an,done,ty);},function(v){cb(v||0);
       /* 찾은 위치를 보드에 저장해서 다른 사람도 다시 찾지 않게 */
       var fid=i.pseudo?i.sid:i.id;if(v&&fid&&db&&canWrite&&!i.rent&&i.section!=='transport'){var o={geo:{x:v.x,y:v.y,g:1}};if(!i.addr&&v.a)o.addr=v.a;db.doc('items/'+fid).update(o).catch(function(){});}
     });});
