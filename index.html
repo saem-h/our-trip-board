@@ -654,6 +654,7 @@ button:not(.dh):active,[role=button]:not(.dh):active,[role=tab]:active,[role=che
 .nt{padding:6px 0 8px;border-bottom:1px solid var(--line)}
 .nt-h{display:flex;align-items:center;gap:8px}
 .nt-t{flex:1;min-width:0;font:inherit;font-size:15px;font-weight:700;padding:6px 0 0;border:0;outline:0;background:transparent;color:inherit}
+.nt-v{white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
 .nt-t::placeholder,.nt-b::placeholder{color:var(--ph)}
 .nt-b{display:block;width:100%;box-sizing:border-box;min-height:48px;font:inherit;font-size:15px;line-height:1.6;padding:2px 0 4px;border:0;outline:0;background:transparent;color:inherit;resize:none;overflow:hidden}
 .nt .ed{opacity:.55}
@@ -1219,17 +1220,17 @@ function itemHTML(it,s,t,tag){
   if(it.desc)sp.push(esc(it.desc));
   /* 영업시간이 짧으면 원래처럼 한 줄에, 길면 따로 한 줄 (폰) */
   var hrs=(!s.check&&firstMemo.indexOf('영업')===0&&(sp.join(' · ')+' · '+firstMemo).length>28)?firstMemo:'';
-  if(firstMemo&&!hrs&&!open)sp.push(esc(firstMemo));/* 펼치면 메모 전체를 아래에 보여 줘요 */
+  if(firstMemo&&!hrs&&!open)sp.push(linkify(firstMemo));/* 펼치면 메모 전체를 아래에 보여 줘요 */
   var ct=closedTxt(it);if(ct&&it.closed&&it.closed.length)sp.push('<span class="cl">'+esc(ct)+'</span>');
   var first=sp.join(' · ');
   var go=s.check?'':evLink(it);
-  h+='<div class="it-m" data-act="row" role="button" tabindex="0" aria-expanded="'+open+'">'+(go?'<a class="it-t" data-act="go" href="'+esc(go)+'" target="_blank" rel="noopener noreferrer">':'<span class="it-t">')+(tag?'<em class="tg" data-s="'+s.key+'">'+esc(s.name)+'</em>':'')+esc(it.title)+(it.area&&!groupedNow?'<em class="loc">'+esc(areaLabel(it.area))+'</em>':'')+(both?'<em class="both">둘 다</em>':'')+(isNew?'<em class="new">new</em>':'')+(go?'</a>':'</span>')+((first||hrs)?'<span class="it-s">'+(first?'<span class="it-sl">'+first+'</span>':'')+(hrs?'<span class="it-hr">'+esc(hrs)+'</span>':'')+'</span>':'')+'</div>';
+  h+='<div class="it-m" data-act="row" role="button" tabindex="0" aria-expanded="'+open+'">'+(go?'<a class="it-t" data-act="go" href="'+esc(go)+'" target="_blank" rel="noopener noreferrer">':'<span class="it-t">')+(tag?'<em class="tg" data-s="'+s.key+'">'+esc(s.name)+'</em>':'')+(go?esc(it.title):linkify(it.title))+(it.area&&!groupedNow?'<em class="loc">'+esc(areaLabel(it.area))+'</em>':'')+(both?'<em class="both">둘 다</em>':'')+(isNew?'<em class="new">new</em>':'')+(go?'</a>':'</span>')+((first||hrs)?'<span class="it-s">'+(first?'<span class="it-sl">'+first+'</span>':'')+(hrs?'<span class="it-hr">'+esc(hrs)+'</span>':'')+'</span>':'')+'</div>';
   h+='<span class="it-ed mv"><button class="ib ed" data-act="edit" aria-label="수정" title="수정">'+EDIT_SVG+'</button><button class="ib ed'+(armed===it.id?' warn':'')+'" data-act="del" aria-label="'+(armed===it.id?'한 번 더 누르면 삭제':'삭제')+'" title="삭제">'+(armed===it.id?'<b>삭제</b>':TRASH_SVG)+'</button></span>';
   if(!s.check&&DESC[s.key]&&useMap())h+='<button class="ib mpin" data-act="mappin" aria-label="앱 지도에서 보기" title="앱 지도에서 보기">'+PIN_SVG+'</button>';
   if(!s.check)h+='<button class="ib cf'+(conf?' on':'')+'" data-act="confirm" aria-pressed="'+conf+'" aria-label="'+(conf?'확정 취소':'일정에 넣기')+'" title="'+(conf?'일정에 넣음 (누르면 취소)':'일정에 넣기')+'">'+(conf?CALOK_SVG:CALADD_SVG)+'</button>';
   h+='<button class="ib more'+(open?' on':'')+'" data-act="row" aria-expanded="'+open+'" aria-label="'+(open?'접기':'메모·상세 보기')+'" title="'+(open?'접기':'메모·상세 보기')+'"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button>';
   h+='</div>';
-  if(s.check&&it.memo&&!open)h+='<div class="todo-memo">'+esc(String(it.memo).split('\n')[0])+'</div>';
+  if(s.check&&it.memo&&!open)h+='<div class="todo-memo">'+linkify(String(it.memo).split('\n')[0])+'</div>';
   if(pickId===it.id&&!s.check){
     var n=(t&&t.days)||2;
     h+='<div class="pick"><div class="pk-c">';
@@ -2030,20 +2031,22 @@ function noteHTML(t,its){
   ns.forEach(function(n){
     h+='<div class="nt" data-id="'+esc(n.id)+'"><div class="nt-h"><input class="nt-t" data-nf="title" data-nid="'+esc(n.id)+'" maxlength="40" placeholder="주제" value="'+esc(n.title||'')+'"'+ro+'>'
       +(n.createdBy?'<span class="nt-w">'+esc(nameOf(n.createdBy))+'</span>':'')+(canWrite?'<button type="button" class="ib sm ed" data-act="ndel" data-id="'+esc(n.id)+'" aria-label="이 메모 지우기" title="지우기">'+TRASH_SVG+'</button>':'')+'</div>'
-      +'<textarea class="nt-b" data-nf="memo" data-nid="'+esc(n.id)+'" maxlength="2000" rows="2" placeholder="내용 적기"'+ro+'>'+esc(n.memo||'')+'</textarea></div>';
+      /* 웹주소가 있으면 평소엔 눌러서 열리는 글로 보여 주고, 글자 쪽을 누르면 바로 고칠 수 있게 바뀌어요 */
+      +(noteEdit!==n.id&&/(https?:\/\/|www\.)\S/i.test(n.memo||'')?'<div class="nt-b nt-v" data-act="nedit" data-id="'+esc(n.id)+'">'+linkify(n.memo)+'</div>'
+      :'<textarea class="nt-b" data-nf="memo" data-nid="'+esc(n.id)+'" maxlength="2000" rows="2" placeholder="내용 적기"'+ro+'>'+esc(n.memo||'')+'</textarea>')+'</div>';
   });
   if(!ns.length)h+='<div class="pin-empty">환전, 교통, 준비물처럼 주제별로 적어 두세요</div>';
   return h+'</div>'+(canWrite?'<div class="nsave"><button type="button" class="lb" data-act="nadd">+ 메모 추가</button></div>':'');
 }
 noteHTML.mv={};
-var noteFocus=null;
+var noteFocus=null,noteEdit=null;
 function saveNoteField(el){
   var id=el.dataset.nid,f=el.dataset.nf,it=items.filter(function(i){return i.id===id;})[0];if(!it||!canWrite)return;
   var v=f==='title'?el.value.trim():el.value;if((it[f]||'')===v)return;
   var d={};d[f]=v;it[f]=v;return db.doc('items/'+id).update(d);
 }
 function growNote(el){el.style.height='auto';el.style.height=(el.scrollHeight+2)+'px';}
-document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.nf)setTimeout(function(){saveNoteField(t);},0);});/* 다음 칸으로 포커스가 옮겨 간 뒤에 저장해요 (다시 그려도 쓰던 칸이 유지돼요) */
+document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.nf)setTimeout(function(){saveNoteField(t);if(t.dataset.nf==='memo'&&noteEdit===t.dataset.nid){noteEdit=null;render();}},0);});/* 다음 칸으로 포커스가 옮겨 간 뒤에 저장해요 (다시 그려도 쓰던 칸이 유지돼요) */
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('nt-b'))growNote(t);});
 document.addEventListener('keydown',function(e){var t=e.target;if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&t&&t.classList&&t.classList.contains('nt-t')){e.preventDefault();var b=t.closest('.nt').querySelector('.nt-b');if(b)b.focus();}});
 function addNote(){
@@ -2965,6 +2968,7 @@ document.addEventListener('click',function(e){
   else if(a==='row'){it=itemFrom(el);if(it){openId=openId===it.id?null:it.id;render();if(openId)mapFocus(it.id);}}
   else if(a==='info'){infoOpen=!infoOpen;render();}
   else if(a==='memo'){memoOpen=!memoOpen;render();}
+  else if(a==='nedit'){if(canWrite){noteEdit=el.dataset.id;render();var ta=app.querySelector('.nt-b[data-nid="'+noteEdit+'"]');if(ta){growNote(ta);ta.focus();try{ta.setSelectionRange(ta.value.length,ta.value.length);}catch(x){}}}}
   else if(a==='nadd'){addNote();}
   else if(a==='ndel'){delNote(el.dataset.id);}
   else if(a==='tmode'){transMode=el.getAttribute('data-m')||'';render();}
