@@ -1376,7 +1376,11 @@ function kakaoReady(cb){
   document.head.appendChild(sc);
 }
 /* 비행기는 도시 이름만 있으면 시내 한가운데가 찍혀서, '공항'을 붙여 찾아요 (후쿠오카 → 후쿠오카 공항) */
-function geoQuery(i){if(i.pseudo)return i.place;if(i.section==='transport'){var q=(i.mode==='rent'?i.from:i.dir==='back'?i.from:i.to)||i.title;if(i.mode==='plane'&&q&&!/공항|airport|空港/i.test(q))q+=' 공항';return q;}return i.title;}
+function geoQuery(i){if(i.pseudo)return i.place;if(i.section==='transport'){var q=(i.mode==='rent'?i.from:i.dir==='back'?i.from:i.to)||i.title;if(i.mode==='plane'&&q&&!/공항|airport|空港/i.test(q))q+=' 공항';
+  /* 버스·기차도 도시 이름만 있으면 터미널·역으로 찾아요 (하카타 → 하카타 버스터미널) */
+  else if(i.mode==='bus'&&q&&!/터미널|정류장|버스|센터|역|공항|terminal|station|ターミナル|駅/i.test(q))q+=' 버스터미널';
+  else if(i.mode==='train'&&q&&!/역|station|駅/i.test(q))q+='역';
+  return q;}return i.title;}
 function anchorName(){var t=trip(),n=(t&&t.name)||'';for(var i=0;i<REGIONS.length;i++){var m=n.match(REGIONS[i][0]);if(m)return m[0];}return '';}
 var geoMem={},geoBusy={};
 function memo(k,fn,cb){
