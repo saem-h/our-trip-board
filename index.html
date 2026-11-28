@@ -1067,7 +1067,9 @@ function rtKakao(){return !abroad()&&!!window.TB_KREST;}
 /* 교통(버스·기차·비행기): 출발지·도착지 위치를 따로 한 번 찾아 저장해요(gp.from/gp.to).
    앞 구간은 출발지까지, 뒤 구간은 도착지에서 재요. 비행기는 '공항'을 붙여 찾아요 */
 function rtIsT(i){return i&&!i.pseudo&&i.section==='transport';}
-function rtTQ(i,end){var q=String((end==='to'&&i.mode==='rent'?i.from:i[end])||'').trim();if(q&&i.mode==='plane'&&!/공항|airport|空港/i.test(q))q+=' 공항';return q;}
+/* 버스는 '하카타'처럼 동네 이름만 있으면 그 동네 한가운데가 아니라 버스터미널로 찾아요 */
+function rtTQ(i,end){var q=String((end==='to'&&i.mode==='rent'?i.from:i[end])||'').trim();if(q&&i.mode==='plane'&&!/공항|airport|空港/i.test(q))q+=' 공항';
+  if(q&&i.mode==='bus'&&!/터미널|버스|정류|센터|역|공항|호텔|terminal|bus|station|airport|ターミナル|バス|駅|空港/i.test(q))q+=' 버스터미널';return q;}
 function rtTP(i,end){var q=rtTQ(i,end);if(!q)return null;var g=i.gp&&i.gp[end];if(g&&g.n===q&&g.x)return {x:+g.x,y:+g.y};rtTFind(i,end,q);return null;}
 var rtTBusy={};
 function rtTFind(i,end,q){var k=i.id+'|'+end+'|'+q;if(rtTBusy[k]||!db||!canWrite)return;rtTBusy[k]=1;
@@ -1088,7 +1090,8 @@ function rtHtml(t,its,a,b){
   if(!v){rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));return '';}
   /* 택시(한국): 카카오가 주는 예상 택시 요금도 보여 줘요. 예전에 요금 없이 저장된 구간은 한 번 다시 물어요 */
   if(kk&&m==='x'&&v[0]>0&&v[3]==null&&!rtBusy[k])rtAsk(t.id,pa,pb,km,k,'');
-  var fare=kk&&m==='x'&&v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원':'';
+  /* 일본 택시: 구글은 요금을 안 줘서 규슈 소형 택시 요금으로 대충 계산해요 (기본 700엔·1.5km, 그 뒤 300m마다 100엔, 막힘 조금 더해서) */
+  var fare=m!=='x'||!(v[0]>0)?'':kk?(v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원 예상':''):abroad()?' · 약 '+(Math.round((700+Math.ceil(Math.max(0,v[0]-1500)/300)*100)*1.05/100)*100).toLocaleString('ko-KR')+'엔 예상':'';
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
   var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
@@ -1376,7 +1379,7 @@ function kakaoReady(cb){
   document.head.appendChild(sc);
 }
 /* 비행기는 도시 이름만 있으면 시내 한가운데가 찍혀서, '공항'을 붙여 찾아요 (후쿠오카 → 후쿠오카 공항) */
-function geoQuery(i){if(i.pseudo)return i.place;if(i.section==='transport'){var q=(i.mode==='rent'?i.from:i.dir==='back'?i.from:i.to)||i.title;if(i.mode==='plane'&&q&&!/공항|airport|空港/i.test(q))q+=' 공항';return q;}return i.title;}
+function geoQuery(i){if(i.pseudo)return i.place;if(i.section==='transport'){var q=(i.mode==='rent'?i.from:i.dir==='back'?i.from:i.to)||i.title;if(i.mode==='plane'&&q&&!/공항|airport|空港/i.test(q))q+=' 공항';if(i.mode==='bus'&&q&&!/터미널|버스|정류|센터|역|공항|호텔|terminal|bus|station|airport|ターミナル|バス|駅|空港/i.test(q))q+=' 버스터미널';return q;}return i.title;}
 function anchorName(){var t=trip(),n=(t&&t.name)||'';for(var i=0;i<REGIONS.length;i++){var m=n.match(REGIONS[i][0]);if(m)return m[0];}return '';}
 var geoMem={},geoBusy={};
 function memo(k,fn,cb){
