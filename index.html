@@ -1537,14 +1537,16 @@ function gLocate(i,cb){
 /* 한국 주소·장소는 구글보다 카카오가 정확해요: 주소 → 카카오 주소 검색, 이름 → 카카오 장소 검색(제목에 있는 지역 이름과 맞는 걸 골라요) */
 function krLocate(i,cb){var done=false,t=setTimeout(function(){if(!done){done=true;cb(0);}},8000);
   function fin(x,y,a){if(done)return;done=true;clearTimeout(t);if(!x)return cb(0);var v={x:+x,y:+y,a:a||i.addr||''};
-    var fid=i.pseudo?i.sid:i.id;if(fid&&db&&canWrite){var o={geo:{x:v.x,y:v.y,g:1,k:1}};if(!i.addr&&a)o.addr=a;db.doc('items/'+fid).update(o).catch(function(){});}cb(v);}
+    var fid=i.pseudo?i.sid:i.id;if(fid&&db&&canWrite){var o={geo:{x:v.x,y:v.y,g:1,k:1}};if(a&&(!i.addr||i.q))o.addr=a;db.doc('items/'+fid).update(o).catch(function(){});}cb(v);}
   kakaoReady(function(){try{
     var P=new kakao.maps.services.Places(),OK=kakao.maps.services.Status.OK,words=String(i.title||'').match(/[가-힣]{2,}/g)||[];
     function kw(q){P.keywordSearch(q,function(r,st){if(st!==OK||!r.length)return fin(0);
       var best=r.filter(function(x){var ad=(x.road_address_name||'')+' '+(x.address_name||'');return words.some(function(w){return ad.indexOf(w)>-1;});})[0]||r[0];
       fin(best.x,best.y,best.road_address_name||best.address_name);});}
-    if(i.addr)new kakao.maps.services.Geocoder().addressSearch(i.addr,function(r,st){if(st===OK&&r.length)return fin(r[0].x,r[0].y,i.addr);kw(i.addr);});
-    else if(i.q)kw(i.q);else fin(0);
+    /* 공유 이름(q)이 있으면 그걸 먼저: 예전에 구글이 잘못 채운 주소가 있을 수 있어요 */
+    if(i.q)kw(i.q);
+    else if(i.addr)new kakao.maps.services.Geocoder().addressSearch(i.addr,function(r,st){if(st===OK&&r.length)return fin(r[0].x,r[0].y,i.addr);kw(i.addr);});
+    else fin(0);
   }catch(e){fin(0);}});
 }
 function gLocate2(i,cb,kr){
