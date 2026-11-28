@@ -352,7 +352,6 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .ev-m select{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px;min-height:26px;font-size:12px}
 .tl-empty{color:var(--muted);font-size:12px}
 .tl-add{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:600;padding:6px 0;margin:-6px 0 0 25px;min-height:0;cursor:pointer}.tl-add svg{width:14px;height:14px}
-.stq{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
 #modal{position:fixed;inset:0;z-index:50;display:none;background:var(--scrim);padding:16px;overflow-y:auto}
 #modal.on{display:block}
 .card{max-width:460px;margin:6vh auto 0;background:var(--card);border:1px solid var(--card-line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:14px}
@@ -952,7 +951,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 /* 메모 속 웹주소는 눌러서 열 수 있게 */
 function linkify(v){return esc(v).replace(/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi,function(u){var t=u.replace(/[).,!?\]]+$/,''),r=u.slice(t.length),h=t.replace(/&amp;/g,'&');if(!/^https?:/i.test(h))h='https://'+h;return '<a data-act="go" class="mlink" href="'+esc(h)+'" target="_blank" rel="noopener noreferrer">'+t+'</a>'+r;});}
 /* 타임라인에만 있는 장소(우리집, 숙소 들르기 등): 후보지 탭·목록엔 안 보여요 */
-var STOP_SEC={key:'stop',en:'stop',name:'들를 곳',sched:true,fixed:true};
+var STOP_SEC={key:'stop',en:'stop',name:'장소',sched:true,fixed:true};
 function secOf(k){if(k==='stop')return STOP_SEC;return SECTIONS.filter(function(s){return s.key===k;})[0]||SECTIONS[2];}
 function trip(){return trips.filter(function(t){return t.id===tripId;})[0];}
 function toastUndo(m,fn,lab){toastEl.innerHTML='';toastEl.appendChild(document.createTextNode(m));var b=document.createElement('button');b.type='button';b.className='tu';b.textContent=lab||'되돌리기';
@@ -1934,7 +1933,7 @@ function renderTimeline(t,its){
       /* 직접 넣은 장소: 위치(숙소·지도 링크)가 있을 때만 지도·링크를 달아요. '우리집'처럼 글자만이면 이름만 보여요 */
       var sl=stopLoc(it),sh=safeUrl(it.link)||(sl?mapUrl(it.title):'');
       var snm=onMap&&sl?nm(it.title):sh?'<a data-act="go" href="'+esc(sh)+'" target="_blank" rel="noopener noreferrer">'+esc(it.title)+'</a>':esc(it.title);
-      return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-id="'+esc(it.id)+'" data-key="'+esc(it.id)+'"'+dn+'>'+(canWrite?'<button class="rm" data-act="unconf" aria-label="일정에서 빼기" title="일정에서 빼기">'+X_SVG+'</button><span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+(it.time?'<div class="ev-t">'+(canWrite?'<button type="button" class="ev-tb" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 바꾸기">'+esc(it.time)+'</button>':esc(it.time))+'</div>':'')+'<div class="ev-n">'+snm+'</div><div class="ev-m"><span class="tag">'+(it.kind==='stay'?'숙소':'들를 곳')+'</span>'+(onMap&&sl&&sh?lk(sh):'')+(canWrite&&!it.time?'<button type="button" class="ib sm" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 정하기" title="시간 정하기">'+CLOCK_SVG+'</button>':'')+'</div></div>';
+      return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-id="'+esc(it.id)+'" data-key="'+esc(it.id)+'"'+dn+'>'+(canWrite?'<button class="rm" data-act="unconf" aria-label="일정에서 빼기" title="일정에서 빼기">'+X_SVG+'</button><span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+(it.time?'<div class="ev-t">'+(canWrite?'<button type="button" class="ev-tb" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 바꾸기">'+esc(it.time)+'</button>':esc(it.time))+'</div>':'')+'<div class="ev-n">'+snm+'</div><div class="ev-m"><span class="tag">'+(it.kind==='stay'?'숙소':'장소')+'</span>'+(onMap&&sl&&sh?lk(sh):'')+(canWrite&&!it.time?'<button type="button" class="ib sm" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 정하기" title="시간 정하기">'+CLOCK_SVG+'</button>':'')+'</div></div>';
     }
     var sc=secOf(it.section);
     var m='<span class="tag">'+esc(sc.key==='transport'&&it.mode?modeName(it.mode)+(it.name&&it.mode!=='rent'?' '+it.name:''):sc.name)+'</span>'+(closedOn(it,t,effDay(it,t))?'<span class="tag w">휴무일</span>':'')+(it.area?'<span class="ar2">'+esc(areaLabel(it.area))+'</span>':'');
@@ -2980,8 +2979,7 @@ document.addEventListener('click',function(e){
   else if(a==='legm'){openLegMode(el.dataset.k,el.dataset.m,el.dataset.p);}
   else if(a==='legset'){closeModal();setLegMode(el.dataset.k,el.dataset.m);}
   else if(a==='stopadd'){openStopAdd(parseInt(el.dataset.d,10)||1);}
-  else if(a==='stoppick'){var sn=document.getElementById('f-stn');if(sn){sn.value=el.dataset.v||el.textContent;modal.dataset.sid=el.dataset.sid||'';modal.dataset.sidv=sn.value;}document.querySelectorAll('.stq .mchip').forEach(function(b){b.setAttribute('aria-pressed',String(b===el));});}
-  else if(a==='stopsave'){var sn2=document.getElementById('f-stn'),st2=document.getElementById('f-stt'),nv=sn2?sn2.value.trim():'';if(!nv){toast('장소를 적어 주세요');if(sn2)sn2.focus();return;}var sd=modal.dataset.sidv===nv?modal.dataset.sid||'':'';var dd2=parseInt(el.dataset.d,10)||1;closeModal();saveStop(dd2,nv,st2?st2.value:'',sd);}
+  else if(a==='stopsave'){var sn2=document.getElementById('f-stn'),st2=document.getElementById('f-stt'),nv=sn2?sn2.value.trim():'';if(!nv){toast('장소를 적어 주세요');if(sn2)sn2.focus();return;}var dd2=parseInt(el.dataset.d,10)||1;closeModal();saveStop(dd2,nv,st2?st2.value:'');}
   else if(a==='close'){closeModal();}
   else if(a==='dqslot'){var on=el.getAttribute('aria-pressed')==='true';el.parentNode.querySelectorAll('.cp').forEach(function(b){b.setAttribute('aria-pressed','false');});el.setAttribute('aria-pressed',String(!on));}
   else if(a==='dqsave'){saveDrop(el.dataset.id);}
@@ -3047,13 +3045,12 @@ function openLegMode(k,m,p){
 var setLegMode=guarded(function(k,m){var t=trip();if(!t)return;var o={};o['legm.'+k]=m;return db.doc('trips/'+t.id).update(o);});
 /* 타임라인에 후보지 말고 다른 장소 넣기: 우리집, 숙소 들르기, 지도 링크 */
 function openStopAdd(d){var t=trip();if(!t)return;
-  var seen={},ch='<button type="button" class="mchip" data-act="stoppick" aria-pressed="false">우리집</button>';
-  tripItems().forEach(function(i){if(i.section==='stay'&&i.title&&!seen[i.title]){seen[i.title]=1;ch+='<button type="button" class="mchip" data-act="stoppick" data-sid="'+esc(i.id)+'" data-v="'+esc(i.title)+'" aria-pressed="false">'+esc(i.title)+'</button>';}});
-  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><div class="stq">'+ch+'</div><label>장소<input id="f-stn" maxlength="200" autocomplete="off" placeholder="예) 우리집, 공항 · 지도 링크도 돼요"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
-  modal.dataset.sid='';modal.dataset.sidv='';modal.className='on';
+  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off" placeholder="예) 우리집, 공항 · 지도 링크도 돼요"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
+  modal.className='on';setTimeout(function(){var f=document.getElementById('f-stn');if(f)f.focus();},50);
 }
-var saveStop=guarded(function(d,txt,tm,sid){
-  var t=trip(),sh=parseShare(txt),st=sid?items.filter(function(i){return i.id===sid;})[0]:null;
+var saveStop=guarded(function(d,txt,tm){
+  /* 숙소 이름을 그대로 쓰면 숙소 위치·링크를 같이 붙여요 */
+  var t=trip(),sh=parseShare(txt),nk=function(x){return String(x||'').replace(/\s+/g,'').toLowerCase();},st=sh?null:tripItems().filter(function(i){return i.section==='stay'&&i.title&&nk(i.title)===nk(txt);})[0];
   function go(name,ex){
     var data={tripId:tripId,section:'stop',title:String(name).slice(0,80),status:'confirmed',day:d,time:tm||'',slot:'',memo:'',link:'',likes:{},done:false,createdBy:uid,createdAt:Date.now()};
     Object.keys(ex||{}).forEach(function(k){if(ex[k])data[k]=ex[k];});
