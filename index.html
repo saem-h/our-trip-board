@@ -3045,7 +3045,7 @@ function openLegMode(k,m,p){
 var setLegMode=guarded(function(k,m){var t=trip();if(!t)return;var o={};o['legm.'+k]=m;return db.doc('trips/'+t.id).update(o);});
 /* 타임라인에 후보지 말고 다른 장소 넣기: 우리집, 숙소 들르기, 지도 링크 */
 function openStopAdd(d){var t=trip();if(!t)return;
-  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
+  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off" placeholder="주소 또는 지도 링크"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
   modal.className='on';setTimeout(function(){var f=document.getElementById('f-stn');if(f)f.focus();},50);
 }
 var saveStop=guarded(function(d,txt,tm,ad){
