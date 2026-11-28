@@ -1955,7 +1955,7 @@ function renderTimeline(t,its){
 }
 /* 메모·할 일: 후보지 탭이 아니라 교통·숙소처럼 여행 전체에 붙는 칸이에요 (왼쪽 메모, 오른쪽 체크리스트·쇼핑 리스트) */
 function renderMemo(t,its){
-  var h='<section class="pin memo"><div class="pin-h"><span class="en">memo</span><b>메모·할 일</b><button class="lb" data-act="memo">'+(memoOpen?'접기':'펼치기')+'</button></div>';
+  var h='<section class="pin memo"><div class="pin-h"><span class="en">memo</span><b>메모·체크리스트</b><button class="lb" data-act="memo">'+(memoOpen?'접기':'펼치기')+'</button></div>';
   if(!memoOpen)return h+'</section>';
   return h+'<div class="pin-grid"><div class="pg">'+noteHTML(t)+'</div><div class="pg mg">'+renderSection('must',its,t)+'</div></div></section>';
 }
