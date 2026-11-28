@@ -1129,6 +1129,7 @@ var DESC={food:['대표 메뉴','예) 닭날개, 치킨, 시그니처 메뉴'],c
 function slotName(k){var m=SLOTS.filter(function(x){return x[0]===k;})[0];return m?m[1]:'';}
 function slotOpts(v){var h='<option value="">식사·간식 구분</option>';SLOTS.forEach(function(x){h+='<option value="'+x[0]+'"'+(v===x[0]?' selected':'')+'>'+x[1]+'</option>';});return h;}
 function slotRank(k){var i=SLOTS.map(function(x){return x[0];}).indexOf(k);return i<0?9:i;}
+var CLOCK_SVG='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5"/></svg>';
 var LINK_SVG='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.5-2.5a3.2 3.2 0 0 0-4.5-4.5l-1 1"/><path d="M11.5 8.5a3.2 3.2 0 0 0-4.5 0L4.5 11a3.2 3.2 0 0 0 4.5 4.5l1-1"/></svg>';
 var MORE_SVG='<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>';
 var CALADD_SVG='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 3v3M13 3v3M10 11v4M8 13h4"/></svg>';
@@ -1845,16 +1846,23 @@ function wxSpotFor(t,d,dd,stays,its){
   if(!p)its.some(function(i){return p=g(i);});
   return p;
 }
-function renderTimeline(t,its){
-  var conf=its.filter(function(i){return isConf(i)&&!secOf(i.section).check;});
+/* 타임라인에 보이는 일정 전부: 교통·맛집 등 + 렌터카 반납 + 숙소 체크인/체크아웃 */
+function schedAll(conf){
   var stays=conf.filter(function(i){return i.section==='stay';});
   var sched=conf.filter(function(i){return secOf(i.section).sched;});
-  var cnt=sched.length;
   sched.slice().forEach(function(r){if(r.section==='transport'&&r.mode==='rent'&&r.rdate)sched.push({pseudo:true,rent:true,place:r.to||r.from||'렌터카',id:'rr'+r.id,title:'렌터카 반납'+(r.name?' · '+r.name:''),time:r.arrive||'',plan:r.arrive||'',base:r.to||'',date:r.rdate,createdAt:r.createdAt||0});});
   stays.forEach(function(st){
     if(st.checkin)sched.push({pseudo:true,ord:st.ordIn,place:st.title,id:'si'+st.id,sid:st.id,addr:st.addr,geo:st.geo,title:'체크인 · '+st.title,time:st.cinPlan||st.cinTime||'',plan:st.cinPlan||'',base:st.cinTime?st.cinTime+'부터':'',date:st.checkin,createdAt:st.createdAt||0});
     if(st.checkout)sched.push({pseudo:true,ord:st.ordOut,place:st.title,id:'so'+st.id,sid:st.id,addr:st.addr,geo:st.geo,title:'체크아웃 · '+st.title,time:st.coutPlan||st.coutTime||'',plan:st.coutPlan||'',base:st.coutTime?st.coutTime+'까지':'',date:st.checkout,createdAt:st.createdAt||0});
   });
+  return sched;
+}
+function renderTimeline(t,its){
+  var conf=its.filter(function(i){return isConf(i)&&!secOf(i.section).check;});
+  var stays=conf.filter(function(i){return i.section==='stay';});
+  var sched=conf.filter(function(i){return secOf(i.section).sched;});
+  var cnt=sched.length;
+  sched=schedAll(conf);
   var h='<aside class="tl"><div class="tl-h"><span class="en">timeline</span><b>확정 일정</b><em>'+cnt+'개</em></div>';
   var tdn=todayDayOf(t),sel=tlMode!=null?tlMode:(tdn?String(tdn):'all'),nDays=t.days||2;
   if(sel!=='all'&&(parseInt(sel,10)<1||parseInt(sel,10)>nDays))sel='all';
@@ -1868,12 +1876,12 @@ function renderTimeline(t,its){
     function nm(txt,href){return onMap?'<button type="button" class="ev-go" data-act="tlpin" data-key="'+esc(it.id)+'">'+esc(txt)+'</button>':href?'<a data-act="go" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(txt)+'</a>':esc(txt);}
     function lk(href){return '<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" class="ib sm" aria-label="지도 열기" title="지도 열기">'+LINK_SVG+'</a>';}
     if(it.rent)return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-key="'+esc(it.id)+'"'+dn+'>'+(it.time?'<div class="ev-t">'+esc(it.time)+'</div>':'')+'<div class="ev-n">'+nm(it.title)+'</div><div class="ev-m"><span class="tag">렌터카</span>'+(it.base?'<span class="ar2">'+esc(it.base)+'</span>':'')+lk(mapUrl(it.place))+'</div></div>';
-    if(it.pseudo)return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-key="'+esc(it.id)+'"'+dn+'>'+(canWrite?'<span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+'<div class="ev-t"><button type="button" class="ev-tb'+(it.plan?'':' empty')+'" data-act="pstime" data-key="'+esc(it.id)+'" aria-label="시간 정하기"'+(canWrite?'':' disabled')+'>'+esc(it.plan||'시간 정하기')+'</button></div><div class="ev-n">'+nm(it.title)+'</div><div class="ev-m"><span class="tag">숙소</span>'+(it.base?'<span class="ar2">'+esc(it.base)+'</span>':'')+lk(mapUrl(it.place))+'</div></div>';
+    if(it.pseudo)return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-key="'+esc(it.id)+'"'+dn+'>'+(canWrite?'<span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+(it.plan?'<div class="ev-t"><button type="button" class="ev-tb" data-act="pstime" data-key="'+esc(it.id)+'" aria-label="시간 바꾸기"'+(canWrite?'':' disabled')+'>'+esc(it.plan)+'</button></div>':'')+'<div class="ev-n">'+nm(it.title)+'</div><div class="ev-m"><span class="tag">숙소</span>'+(it.base?'<span class="ar2">'+esc(it.base)+'</span>':'')+lk(mapUrl(it.place))+(canWrite&&!it.plan?'<button type="button" class="ib sm" data-act="pstime" data-key="'+esc(it.id)+'" aria-label="시간 정하기" title="시간 정하기">'+CLOCK_SVG+'</button>':'')+'</div></div>';
     var sc=secOf(it.section);
     var m='<span class="tag">'+esc(sc.key==='transport'&&it.mode?modeName(it.mode)+(it.name&&it.mode!=='rent'?' '+it.name:''):sc.name)+'</span>'+(closedOn(it,t,effDay(it,t))?'<span class="tag w">휴무일</span>':'')+(it.area?'<span class="ar2">'+esc(areaLabel(it.area))+'</span>':'');
     var evl=(sc.key!=='transport'&&safeUrl(it.link))||mapUrl(routePlace(it));
     var tt=it.mode==='rent'?(it.time||''):it.time?timeStr(it):(it.slot?slotName(it.slot):'');
-    return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-id="'+esc(it.id)+'" data-key="'+esc(it.id)+'"'+dn+'>'+(sc.key!=='transport'&&canWrite?'<button class="rm" data-act="unconf" aria-label="일정에서 빼기" title="일정에서 빼기">'+X_SVG+'</button><span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+(tt?'<div class="ev-t">'+esc(tt)+(it.time&&it.slot?' · '+esc(slotName(it.slot)):'')+'</div>':'')+'<div class="ev-n">'+nm(it.mode==='rent'?'렌터카 픽업'+(it.name?' · '+it.name:''):it.title,evl)+'</div><div class="ev-m">'+m+(onMap?lk(evl):'')+'</div></div>';
+    return '<div class="ev'+(tlSel&&it.id===tlSel?' on':'')+'" data-id="'+esc(it.id)+'" data-key="'+esc(it.id)+'"'+dn+'>'+(sc.key!=='transport'&&canWrite?'<button class="rm" data-act="unconf" aria-label="일정에서 빼기" title="일정에서 빼기">'+X_SVG+'</button><span class="dh" role="button" tabindex="0" aria-label="순서 바꾸기 (끌어서 이동)">'+DRAG_SVG+'</span>':'')+(sc.key!=='transport'&&canWrite&&it.time?'<div class="ev-t"><button type="button" class="ev-tb" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 바꾸기">'+esc(it.time)+'</button>'+(it.slot?' · '+esc(slotName(it.slot)):'')+'</div>':tt?'<div class="ev-t">'+esc(tt)+(it.time&&it.slot?' · '+esc(slotName(it.slot)):'')+'</div>':'')+'<div class="ev-n">'+nm(it.mode==='rent'?'렌터카 픽업'+(it.name?' · '+it.name:''):it.title,evl)+'</div><div class="ev-m">'+m+(onMap?lk(evl):'')+(sc.key!=='transport'&&canWrite&&!it.time?'<button type="button" class="ib sm" data-act="ittime" data-id="'+esc(it.id)+'" aria-label="시간 정하기" title="시간 정하기">'+CLOCK_SVG+'</button>':'')+'</div></div>';
   }
   var n=t.days||2,tp=[],tleg='';h+='%%TLMAP%%';wxSpots._name='';
   var nightStay={};
@@ -2044,13 +2052,15 @@ function summaryHTML(t,its){
 /* 여행 중이면 맨 위에 얇은 한 줄: 오늘 다음 일정 + 길찾기 */
 function todayBand(t,its){
   var dn=todayDayOf(t);if(!dn)return '';
-  var list=sortDay(its.filter(function(i){var s=secOf(i.section);return isConf(i)&&s.sched&&!s.check&&!s.fixed&&effDay(i,t)===dn;}));
+  /* 타임라인과 같은 목록·같은 순서(교통, 숙소 체크인 포함)에서, 시간이 이미 지난 마지막 일정의 바로 다음 것을 보여 줘요 */
+  var list=sortDay(schedAll(its.filter(function(i){return isConf(i)&&!secOf(i.section).check;})).filter(function(i){return effDay(i,t)===dn;}));
   if(!list.length)return '';
-  var now=new Date(),cur=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
-  var nx=list.filter(function(i){return i.time&&i.time>=cur;})[0]||list[0];
+  var now=new Date(),cur=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2),last=-1;
+  list.forEach(function(i,k){if(i.time&&i.time<cur)last=k;});
+  var nx=list[last+1];if(!nx)return '';
   var when=nx.time?nx.time:(nx.slot?slotName(nx.slot):'');
-  var go=evLink(nx);
-  return '<div class="tday"><span class="tday-k">다음</span><span class="tday-t">'+(when?'<b>'+esc(when)+'</b> ':'')+esc(nx.title)+'</span>'
+  var go=evLink(nx),ttl=nx.mode==='rent'&&!nx.pseudo?'렌터카 픽업'+(nx.name?' · '+nx.name:''):nx.title;
+  return '<div class="tday"><span class="tday-k">다음</span><span class="tday-t">'+(when?'<b>'+esc(when)+'</b> ':'')+esc(ttl)+'</span>'
     +'<a class="tday-go" href="'+esc(go)+'" target="_blank" rel="noopener noreferrer">길찾기</a></div>';
 }
 function render(){
@@ -2902,6 +2912,9 @@ document.addEventListener('click',function(e){
   else if(a==='pstime'){openStayTime(el.dataset.key);}
   else if(a==='pstsave'){var pv=document.getElementById('f-pst');closeModal();setStayTime(el.dataset.key,pv?pv.value:'');}
   else if(a==='pstclear'){closeModal();setStayTime(el.dataset.key,'');}
+  else if(a==='ittime'){openItemTime(el.dataset.id);}
+  else if(a==='itsave'){var iv=document.getElementById('f-itt');closeModal();setItemTime(el.dataset.id,iv?iv.value:'');}
+  else if(a==='itclear'){closeModal();setItemTime(el.dataset.id,'');}
   else if(a==='close'){closeModal();}
   else if(a==='dqslot'){var on=el.getAttribute('aria-pressed')==='true';el.parentNode.querySelectorAll('.cp').forEach(function(b){b.setAttribute('aria-pressed','false');});el.setAttribute('aria-pressed',String(!on));}
   else if(a==='dqsave'){saveDrop(el.dataset.id);}
@@ -2952,6 +2965,13 @@ function openStayTime(key){
   modal.innerHTML='<div class="card"><h3>'+esc(it.title)+'</h3>'+(it.base?'<p class="mut">숙소 '+esc(it.base)+'</p>':'')+'<label>갈 시간<input id="f-pst" type="time" value="'+esc(it.plan)+'"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r">'+(it.plan?'<button class="btn" data-act="pstclear" data-key="'+esc(key)+'">지우기</button>':'')+'<button class="btn pri" data-act="pstsave" data-key="'+esc(key)+'">저장</button></div></div></div>';
   modal.className='on';
 }
+/* 타임라인 일정(맛집·관광 등)에 시간 넣기: 필요할 때만, 비워 둬도 돼요 */
+function openItemTime(id){
+  var it=items.filter(function(x){return x.id===id;})[0];if(!it)return;
+  modal.innerHTML='<div class="card"><h3>'+esc(it.title)+'</h3><label>갈 시간<input id="f-itt" type="time" value="'+esc(it.time||'')+'"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r">'+(it.time?'<button class="btn" data-act="itclear" data-id="'+esc(id)+'">지우기</button>':'')+'<button class="btn pri" data-act="itsave" data-id="'+esc(id)+'">저장</button></div></div></div>';
+  modal.className='on';
+}
+var setItemTime=guarded(function(id,v){return db.doc('items/'+id).update({time:v});});
 var setStayTime=guarded(function(key,v){var sid=key.slice(2),f=key.charAt(1)==='i'?'cinPlan':'coutPlan',o={};o[f]=v;return db.doc('items/'+sid).update(o);});
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='pk-time'){pickTime=e.target.value;return;}
   var el=e.target;if(el.dataset&&el.dataset.act==='day'){var it=itemFrom(el);if(it)setDay(it,el.value);}
