@@ -3045,12 +3045,12 @@ function openLegMode(k,m,p){
 var setLegMode=guarded(function(k,m){var t=trip();if(!t)return;var o={};o['legm.'+k]=m;return db.doc('trips/'+t.id).update(o);});
 /* 타임라인에 후보지 말고 다른 장소 넣기: 우리집, 숙소 들르기, 지도 링크 */
 function openStopAdd(d){var t=trip();if(!t)return;
-  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off" placeholder="예) 우리집, 공항 · 지도 링크도 돼요"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off" placeholder="안 써도 돼요 · 쓰면 지도에 핀이 찍혀요"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
+  modal.innerHTML='<div class="card"><h3>'+esc(dayLabel(t,d))+' 장소 추가</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off"></label><label>시간<input id="f-stt" type="time"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'">추가</button></div></div></div>';
   modal.className='on';setTimeout(function(){var f=document.getElementById('f-stn');if(f)f.focus();},50);
 }
 var saveStop=guarded(function(d,txt,tm,ad){
   /* 숙소 이름을 그대로 쓰면 숙소 위치·링크를 같이 붙여요 */
-  var t=trip(),sh=parseShare(txt),nk=function(x){return String(x||'').replace(/\s+/g,'').toLowerCase();},st=sh?null:tripItems().filter(function(i){return i.section==='stay'&&i.title&&nk(i.title)===nk(txt);})[0];
+  var t=trip(),sh=parseShare(txt),ash=ad?parseShare(ad):null,nk=function(x){return String(x||'').replace(/\s+/g,'').toLowerCase();},st=sh?null:tripItems().filter(function(i){return i.section==='stay'&&i.title&&nk(i.title)===nk(txt);})[0];
   function go(name,ex){
     var data={tripId:tripId,section:'stop',title:String(name).slice(0,80),status:'confirmed',day:d,time:tm||'',slot:'',memo:'',link:'',likes:{},done:false,createdBy:uid,createdAt:Date.now()};
     Object.keys(ex||{}).forEach(function(k){if(ex[k])data[k]=ex[k];});
@@ -3066,9 +3066,12 @@ var saveStop=guarded(function(d,txt,tm,ad){
         if(i.ord!==ord)jobs.push(db.doc('items/'+i.id).update({ord:ord}));});
     }
     toast(dayLabel(t,d)+'에 넣었어요');
-    return Promise.all(jobs.concat([ref.set(data)])).then(function(){notifyAct('conf',ref.id);if(sh&&sh.name&&!data.addr&&!data.geo)quickGeo(ref.id,sh);});
+    return Promise.all(jobs.concat([ref.set(data)])).then(function(){notifyAct('conf',ref.id);var qs=ash||sh;if(qs&&!data.addr&&!data.geo&&(qs.name||/place\.map\.kakao\.com\/(?:m\/)?\d+/.test(qs.url))){if(!qs.name)qs.name=data.title;quickGeo(ref.id,qs);}});
   }
   if(st&&!ad)return go(st.title,{kind:'stay',sid:st.id,addr:st.addr||'',geo:st.geo&&st.geo.x?st.geo:null,link:safeUrl(st.link)||''});
+  /* 주소 칸에 구글맵·카카오맵 링크를 붙여도 돼요: 이름은 적은 그대로, 위치·링크만 가져와요 */
+  if(!sh&&ash){if(isGmap(ash.url)){toast('구글 지도에서 불러오는 중…');gplace(ash.url,function(gp){go(txt,{link:ash.url,addr:(gp&&gp.addr)||ash.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null});});return;}
+    return go(txt,{link:ash.url,addr:ash.addr||''});}
   if(!sh)return go(txt,{addr:ad||''});
   if(isGmap(sh.url)){toast('구글 지도에서 불러오는 중…');gplace(sh.url,function(gp){go((gp&&gp.name)||sh.name||'지도 링크 장소',{link:sh.url,addr:(gp&&gp.addr)||sh.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null});});return;}
   return go(sh.name||'지도 링크 장소',{link:sh.url,addr:sh.addr||''});
