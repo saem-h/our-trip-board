@@ -1097,7 +1097,7 @@ function rtHtml(t,its,a,b){
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
   /* 예전에 노선 없이 저장된 대중교통 구간은 한 번 다시 물어요 */
   if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
-  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
+  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',wk=rtTr(v[2])&&v[4]==='',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':wk?'도보':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare+(wk?' (걷는 게 빨라요)':''):lab+' 길 없음';/* 대중교통으로 물었는데 탈 게 없으면 구글이 걷는 길만 줘요 */
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
   if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
   return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
