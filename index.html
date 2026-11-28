@@ -1056,7 +1056,9 @@ function rtCrow(a,b){var r=Math.PI/180,dy=(b.y-a.y)*r,dx=(b.x-a.x)*r,s=Math.sin(
 function rtKey(a,b,m){function q(v){return Math.round(v*1e4);}return [q(a.y),q(a.x),q(b.y),q(b.x),m,2].join('_');}
 function rtDist(m){return m<1000?(Math.round(m/10)*10)+'m':(m<10000?(Math.round(m/100)/10):Math.round(m/1000))+'km';}
 function rtDur(s){var n=Math.max(1,Math.round(s/60));return n<60?n+'분':Math.floor(n/60)+'시간'+(n%60?' '+n%60+'분':'');}
-var RT_NAME={w:'도보',d:'차',t:'대중교통',x:'택시'};
+var RT_NAME={w:'도보',d:'차',t:'대중교통',x:'택시',s:'지하철',b:'버스',r:'기차'};
+/* 대중교통 중 지하철·버스·기차만 골라 탈 수도 있어요 (구글 transitPreferences) */
+var RT_TM={t:null,s:['SUBWAY','LIGHT_RAIL'],b:['BUS'],r:['TRAIN','RAIL']};function rtTr(m){return m in RT_TM;}
 /* 해외 여행: 구글 위치가 아직 없는 장소(카카오 링크, 주소만 적은 곳 등)는 지도를 안 열어도 구글에서 위치를 한 번 찾아 저장해요. 저장되면 거리가 떠요 */
 var rtFound={};
 function rtFind(i,p){if(p||!i||!abroad()||!window.TB_GMAP||i.rent||i.section==='transport')return;if(i.section==='stop'&&!((i.geo&&i.geo.x)||i.addr||i.link))return;
@@ -1085,7 +1087,7 @@ function rtHtml(t,its,a,b){
   var car=its.some(function(i){return i.section==='transport'&&i.mode==='rent';});
   /* 구간을 누르면 이동 방법(도보·대중교통·택시·차)을 직접 고를 수 있어요. 택시는 차 길로 재요 */
   /* 해외 여행이어도 한국 안 구간(우리집 → 공항 등)은 카카오 길찾기로 재요 */
-  var kk=rtKakao()||!!window.TB_KREST&&inKR(pa)&&inKR(pb),lk=a.id+'_to_'+b.id,pick=(t.legm&&lk in t.legm?t.legm[lk]:t['legm.'+lk])||'';if(kk&&pick==='t')pick='d';
+  var kk=rtKakao()||!!window.TB_KREST&&inKR(pa)&&inKR(pb),lk=a.id+'_to_'+b.id,pick=(t.legm&&lk in t.legm?t.legm[lk]:t['legm.'+lk])||'';if(kk&&rtTr(pick))pick='d';
   var m=pick||(c<=RT_WALK?'w':(car||kk)?'d':'t'),km=kk?'k':m==='x'?'d':m,k=rtKey(pa,pb,km),v=(t.rt&&t.rt[k])||t['rt.'+k]||rtMem[k];
   if(!v){rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));return '';}
   /* 택시(한국): 카카오가 주는 예상 택시 요금도 보여 줘요. 예전에 요금 없이 저장된 구간은 한 번 다시 물어요 */
@@ -1095,7 +1097,7 @@ function rtHtml(t,its,a,b){
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
   /* 예전에 노선 없이 저장된 대중교통 구간은 한 번 다시 물어요 */
   if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
-  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?(v[2]==='t'&&v[4]?v[4]+' ·':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
+  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
   if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
   return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
@@ -1111,9 +1113,9 @@ function rtLines(x){var o=[];((x.legs&&x.legs[0]&&x.legs[0].steps)||[]).forEach(
 function rtCall(a,b,m,when){
   if(m==='k')return fetch('https://apis-navi.kakaomobility.com/v1/directions?origin='+a.x+','+a.y+'&destination='+b.x+','+b.y+'&priority=RECOMMEND&summary=true',{headers:{Authorization:'KakaoAK '+window.TB_KREST}})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&(j.msg||j.message))||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.result_code===0&&x.summary&&x.summary.distance?[x.summary.distance,x.summary.duration||0,'d',(x.summary.fare&&x.summary.fare.taxi)||0]:null;});});
-  return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'+(m==='t'?',routes.legs.steps.transitDetails.transitLine.vehicle.type,routes.legs.steps.transitDetails.transitLine.nameShort,routes.legs.steps.transitDetails.transitLine.name':'')},
-    body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:{w:'WALK',d:'DRIVE',t:'TRANSIT'}[m],departureTime:m==='t'&&when?when:undefined,languageCode:'ko'})})
-  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?(m==='t'?[x.distanceMeters,parseInt(x.duration,10)||0,m,0,rtLines(x)]:[x.distanceMeters,parseInt(x.duration,10)||0,m]):null;});});
+  return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'+(rtTr(m)?',routes.legs.steps.transitDetails.transitLine.vehicle.type,routes.legs.steps.transitDetails.transitLine.nameShort,routes.legs.steps.transitDetails.transitLine.name':'')},
+    body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:rtTr(m)?'TRANSIT':{w:'WALK',d:'DRIVE'}[m],transitPreferences:RT_TM[m]?{allowedTravelModes:RT_TM[m]}:undefined,departureTime:rtTr(m)&&when?when:undefined,languageCode:'ko'})})
+  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?(rtTr(m)?[x.distanceMeters,parseInt(x.duration,10)||0,m,0,rtLines(x)]:[x.distanceMeters,parseInt(x.duration,10)||0,m]):null;});});
 }
 function rtOne(q){var tid=q[0],a=q[1],b=q[2],m=q[3],k=q[4],when=q[5];
   /* 대중교통 길이 없으면(밤늦게, 노선 없음) 차로 한 번 더 재요 */
@@ -3159,7 +3161,7 @@ function openItemTime(id){
 }
 function openLegMode(k,m,p){
   var h='<div class="card"><h3>이동 방법</h3><div class="leg-pick">';
-  [['w','도보'],['t','대중교통'],['x','택시'],['d','차']].filter(function(o){return !(o[0]==='t'&&!abroad());}).forEach(function(o){h+='<button class="btn'+(o[0]===m?' pri':'')+'" data-act="legset" data-k="'+esc(k)+'" data-m="'+o[0]+'">'+o[1]+'</button>';});
+  [['w','도보'],['t','대중교통'],['s','지하철'],['b','버스'],['r','기차'],['x','택시'],['d','차']].filter(function(o){return !(rtTr(o[0])&&!abroad());}).forEach(function(o){h+='<button class="btn'+(o[0]===m?' pri':'')+'" data-act="legset" data-k="'+esc(k)+'" data-m="'+o[0]+'">'+o[1]+'</button>';});
   h+='</div><div class="foot"><button class="btn" data-act="close">취소</button><div class="r">'+(p?'<button class="btn" data-act="legset" data-k="'+esc(k)+'" data-m="">자동</button>':'')+'</div></div></div>';
   modal.innerHTML=h;modal.className='on';
 }
