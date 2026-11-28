@@ -1086,8 +1086,11 @@ function rtHtml(t,its,a,b){
   var kk=rtKakao()||!!window.TB_KREST&&inKR(pa)&&inKR(pb),lk=a.id+'_to_'+b.id,pick=(t.legm&&lk in t.legm?t.legm[lk]:t['legm.'+lk])||'';if(kk&&pick==='t')pick='d';
   var m=pick||(c<=RT_WALK?'w':(car||kk)?'d':'t'),km=kk?'k':m==='x'?'d':m,k=rtKey(pa,pb,km),v=(t.rt&&t.rt[k])||t['rt.'+k]||rtMem[k];
   if(!v){rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));return '';}
+  /* 택시(한국): 카카오가 주는 예상 택시 요금도 보여 줘요. 예전에 요금 없이 저장된 구간은 한 번 다시 물어요 */
+  if(kk&&m==='x'&&v[0]>0&&v[3]==null&&!rtBusy[k])rtAsk(t.id,pa,pb,km,k,'');
+  var fare=kk&&m==='x'&&v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원':'';
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
-  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1]):lab+' 길 없음';
+  var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',txt=v[0]>0?lab+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare:lab+' 길 없음';
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
   if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
   return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
@@ -1097,7 +1100,7 @@ function rtAsk(tid,a,b,m,k,when){if((m==='k'?rtOffK:rtOff)||rtBusy[k])return;rtB
 function rtPump(){while(rtRun<2&&rtQ.length){var q=rtQ.shift();if(q[3]==='k'?rtOffK:rtOff){delete rtBusy[q[4]];continue;}rtRun++;rtOne(q);}}
 function rtCall(a,b,m,when){
   if(m==='k')return fetch('https://apis-navi.kakaomobility.com/v1/directions?origin='+a.x+','+a.y+'&destination='+b.x+','+b.y+'&priority=RECOMMEND&summary=true',{headers:{Authorization:'KakaoAK '+window.TB_KREST}})
-    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&(j.msg||j.message))||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.result_code===0&&x.summary&&x.summary.distance?[x.summary.distance,x.summary.duration||0,'d']:null;});});
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&(j.msg||j.message))||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.result_code===0&&x.summary&&x.summary.distance?[x.summary.distance,x.summary.duration||0,'d',(x.summary.fare&&x.summary.fare.taxi)||0]:null;});});
   return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'},
     body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:{w:'WALK',d:'DRIVE',t:'TRANSIT'}[m],departureTime:m==='t'&&when?when:undefined,languageCode:'ko'})})
   .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?[x.distanceMeters,parseInt(x.duration,10)||0,m]:null;});});
