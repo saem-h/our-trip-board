@@ -314,11 +314,9 @@ a.it-t:active,.ev-n a:active,.pr-n a:active{opacity:.55}
 .it.flash,.ev.flash{animation:tbflash 1.4s ease}
 @keyframes tbflash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .tl-list.num .ev[data-n]::before{content:attr(data-n);box-sizing:border-box;width:18px;height:18px;left:-30px;top:0;display:flex;align-items:center;justify-content:center;font:800 10px/1 var(--font-body),sans-serif;font-variant-numeric:tabular-nums;text-align:center;color:#0A0A0A;background:var(--dc,var(--accent))}
-/* 지금 진행 중인 일정의 번호 칩: 은은하게 숨 쉬듯 빛나요 */
-.ev.now::before{animation:nowGlow 2.4s ease-in-out infinite}
-.tl-list.num .ev.now[data-n]::before{animation:nowGlow 2.4s ease-in-out infinite}
-@keyframes nowGlow{0%,100%{box-shadow:0 0 0 3px var(--surface),0 0 0 3px color-mix(in srgb,var(--dc,var(--accent)) 0%,transparent)}50%{box-shadow:0 0 0 3px var(--surface),0 0 10px 6px color-mix(in srgb,var(--dc,var(--accent)) 70%,transparent)}}
-@media (prefers-reduced-motion:reduce){.ev.now::before,.tl-list.num .ev.now[data-n]::before{animation:none;box-shadow:0 0 0 3px var(--surface),0 0 8px 4px color-mix(in srgb,var(--dc,var(--accent)) 60%,transparent)}}
+/* 지금 진행 중인 일정의 번호 칩: 다른 칩보다 크고, 은은한 빛이 켜져 있어요 (깜빡이지 않아요) */
+.ev.now::before{width:15px;height:15px;left:-28px;top:2px;box-shadow:0 0 0 3px var(--surface),0 0 10px 5px color-mix(in srgb,var(--dc,var(--accent)) 55%,transparent)}
+.tl-list.num .ev.now[data-n]::before{width:24px;height:24px;left:-33px;top:-3px;font-size:12px;box-shadow:0 0 0 3px var(--surface),0 0 12px 6px color-mix(in srgb,var(--dc,var(--accent)) 55%,transparent)}
 .tl-list{position:relative;margin:8px 0 14px 5px;padding-left:20px;border-left:1px solid var(--line)}
 .ev{position:relative;padding:0 78px 12px 0}
 .rm{position:absolute;right:44px;top:-4px;width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--muted);border-radius:8px;padding:0}.rm svg{width:15px;height:15px}.rm:hover{color:var(--ink)}
