@@ -2489,11 +2489,11 @@ function aiFormHTML(src){
 }
 function aiKeyForm(){
   var b=document.getElementById('f-ai-k');if(!b)return;
-  b.innerHTML='<span class="mut">구글 AI Studio에서 만든 API 키를 붙여넣어 주세요</span><span class="f-ja"><input id="f-aikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"><button type="button" class="btn sm" data-act="aikeysave">저장</button></span>';
+  b.innerHTML='<span class="mut">구글 AI Studio에서 만든 API 키를 붙여넣어 주세요</span><span class="f-ja"><input id="f-aikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="키 붙여넣기"><button type="button" class="btn sm" data-act="aikeysave">저장</button></span>';
   var f=document.getElementById('f-aikey');if(f)f.focus();
 }
 function aiKeySave(){
-  var f=document.getElementById('f-aikey'),v=f?f.value.trim():'';if(!/^[A-Za-z0-9_\-]{20,}$/.test(v)){toast('키 모양이 아니에요. 다시 붙여넣어 주세요');return;}
+  var f=document.getElementById('f-aikey'),v=f?f.value.trim():'';if(!/^[A-Za-z0-9_.\-]{20,}$/.test(v)){toast('키 모양이 아니에요. 다시 붙여넣어 주세요');return;}
   var r=pRoot();if(!r)return;
   r.update({aiKey:v}).then(function(){window.TB_AIKEY=v;toast('켰어요. 이제 사진을 넣으면 이름이 채워져요');imgFormSet(formImg||'');if(formImg)aiRead(formImg);},function(){toast('저장하지 못했어요');});
 }
@@ -2501,12 +2501,14 @@ function aiRead(d){
   if(!aiOn()||!d)return;
   var st=document.getElementById('f-ai-st');if(st)st.textContent='사진 읽는 중…';else toast('사진 읽는 중…');
   var prompt='여행 중에 살 물건을 찍은 캡처야. 사진 속 상품 하나를 골라 JSON 하나로만 답해. 형식: {"ko":"한국어 상품명 (브랜드+제품+용량, 짧게)","ja":"일본 매장 직원에게 보여 줄 일본어 상품명 (포장에 적힌 정식 이름 그대로)","store":"살 수 있는 곳 종류 (예: 드럭스토어, 무인양품, 돈키호테, 편의점). 모르면 빈 문자열","memo":"용도나 특징 한 줄 (짧게). 모르면 빈 문자열"}';
-  fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':window.TB_AIKEY},
-    body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})})
-  .then(function(r){return r.json();}).then(function(j){
+  var body=JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+  /* 모델이 붐비면(503·429) 다른 무료 모델로 한 번 더 해 봐요 */
+  function ask(ms){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+ms[0]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':window.TB_AIKEY},body:body})
+    .then(function(r){return r.json();}).then(function(j){var c=j&&j.error&&j.error.code;if((c===503||c===429||c===404)&&ms.length>1)return ask(ms.slice(1));return j;});}
+  ask(['gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash']).then(function(j){
     if(j&&j.error){var s1=document.getElementById('f-ai-st');if(s1)s1.textContent='';toast(/API_KEY|PERMISSION|key/i.test(JSON.stringify(j.error))?'AI 키가 맞지 않아요. 키를 다시 확인해 주세요':'지금은 사진을 못 읽어요. 직접 적어 주세요');return;}
     var tx=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(function(x){return x.text||'';}).join('');
-    var o=JSON.parse(tx.replace(/^```(json)?|```$/g,'').trim());
+    var o=JSON.parse(tx.replace(/^```(json)?|```$/g,'').trim());if(Array.isArray(o))o=o[0]||{};
     var n=0;[['f-title',o.ko],['f-ja',o.ja],['f-store',o.store],['f-memo',o.memo]].forEach(function(p){var e=document.getElementById(p[0]),v=String(p[1]||'').trim();if(e&&v&&!e.value.trim()){e.value=v;n++;}});
     var s2=document.getElementById('f-ai-st');if(s2)s2.textContent='';toast(n?'사진을 읽고 채웠어요. 맞는지 확인해 주세요':'채울 빈칸이 없거나 사진에서 상품을 못 찾았어요');
   }).catch(function(){var s2=document.getElementById('f-ai-st');if(s2)s2.textContent='';toast('사진을 읽지 못했어요. 직접 적어 주세요');});
