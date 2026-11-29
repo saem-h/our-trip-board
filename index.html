@@ -2502,10 +2502,10 @@ function aiRead(d){
   var st=document.getElementById('f-ai-st');if(st)st.textContent='사진 읽는 중…';else toast('사진 읽는 중…');
   var prompt='여행 중에 살 물건을 찍은 캡처야. 사진 속 상품 하나를 골라 JSON 하나로만 답해. 형식: {"ko":"한국어 상품명 (브랜드+제품+용량, 짧게)","ja":"일본 매장 직원에게 보여 줄 일본어 상품명 (포장에 적힌 정식 이름 그대로)","store":"살 수 있는 곳 종류 (예: 드럭스토어, 무인양품, 돈키호테, 편의점). 모르면 빈 문자열","memo":"용도나 특징 한 줄 (짧게). 모르면 빈 문자열"}';
   var body=JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}});
-  /* 모델이 붐비면(503·429) 다른 무료 모델로 한 번 더 해 봐요 */
+  /* 가벼운 모델이 덜 붐벼서 먼저 쓰고, 붐비면(503·429) 다른 무료 모델로, 마지막에 한 번 더 해 봐요 */
   function ask(ms){return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+ms[0]+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':window.TB_AIKEY},body:body})
     .then(function(r){return r.json();}).then(function(j){var c=j&&j.error&&j.error.code;if((c===503||c===429||c===404)&&ms.length>1)return ask(ms.slice(1));return j;});}
-  ask(['gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash']).then(function(j){
+  ask(['gemini-flash-lite-latest','gemini-flash-latest','gemini-3.8-flash','gemini-flash-lite-latest']).then(function(j){
     if(j&&j.error){var s1=document.getElementById('f-ai-st');if(s1)s1.textContent='';toast(/API_KEY|PERMISSION|key/i.test(JSON.stringify(j.error))?'AI 키가 맞지 않아요. 키를 다시 확인해 주세요':'지금은 사진을 못 읽어요. 직접 적어 주세요');return;}
     var tx=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(function(x){return x.text||'';}).join('');
     var o=JSON.parse(tx.replace(/^```(json)?|```$/g,'').trim());if(Array.isArray(o))o=o[0]||{};
