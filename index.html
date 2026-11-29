@@ -3171,7 +3171,10 @@ var setLegMode=guarded(function(k,m){var t=trip();if(!t)return;var o={legm:{}};o
 /* 타임라인에 후보지 말고 다른 장소 넣기: 우리집, 숙소 들르기, 지도 링크 */
 function openStopAdd(d,id){var t=trip();if(!t)return;var it=id?items.filter(function(x){return x.id===id;})[0]:null;if(id&&!it)return;
   var av=it?(it.addr||it.link||''):'';
-  modal.innerHTML='<div class="card"><h3>'+(it?'장소 고치기':esc(dayLabel(t,d))+' 장소 추가')+'</h3><label>장소<input id="f-stn" maxlength="200" autocomplete="off" value="'+esc(it?it.title:'')+'"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off" placeholder="주소 또는 지도 링크" value="'+esc(av)+'" data-orig="'+esc(av)+'"></label><label>시간<input id="f-stt" type="time" value="'+esc(it?it.time||'':'')+'"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'"'+(it?' data-id="'+esc(it.id)+'"':'')+'>'+(it?'저장':'추가')+'</button></div></div></div>';
+  /* 숙소는 고르기로 바로 넣어요 (같은 숙소를 하루에 여러 번 넣어도 돼요) */
+  var seen={},so='';tripItems().forEach(function(x){if(x.section==='stay'&&x.title&&!seen[x.title]){seen[x.title]=1;so+='<option value="'+esc(x.title)+'">'+esc(x.title)+'</option>';}});
+  var sel=!it&&so?'<label>숙소<select id="f-sts"><option value="">고르기</option>'+so+'</select></label>':'';
+  modal.innerHTML='<div class="card"><h3>'+(it?'장소 고치기':esc(dayLabel(t,d))+' 장소 추가')+'</h3>'+sel+'<label>장소<input id="f-stn" maxlength="200" autocomplete="off" value="'+esc(it?it.title:'')+'"></label><label>주소<input id="f-sta" maxlength="200" autocomplete="off" placeholder="주소 또는 지도 링크" value="'+esc(av)+'" data-orig="'+esc(av)+'"></label><label>시간<input id="f-stt" type="time" value="'+esc(it?it.time||'':'')+'"></label><div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="stopsave" data-d="'+d+'"'+(it?' data-id="'+esc(it.id)+'"':'')+'>'+(it?'저장':'추가')+'</button></div></div></div>';
   modal.className='on';setTimeout(function(){var f=document.getElementById('f-stn');if(f)f.focus();},50);
 }
 var saveStop=guarded(function(d,txt,tm,ad){
@@ -3202,6 +3205,7 @@ var saveStop=guarded(function(d,txt,tm,ad){
   if(isGmap(sh.url)){toast('구글 지도에서 불러오는 중…');gplace(sh.url,function(gp){go((gp&&gp.name)||sh.name||'지도 링크 장소',{link:sh.url,addr:(gp&&gp.addr)||sh.addr||'',geo:gp&&gp.y!=null&&gp.x!=null?{x:+gp.x,y:+gp.y,g:1}:null});});return;}
   return go(sh.name||'지도 링크 장소',{link:sh.url,addr:sh.addr||'',q:!sh.addr&&sh.name||''});
 });
+document.addEventListener('change',function(e){if(!e.target||e.target.id!=='f-sts'||!e.target.value)return;var nf=document.getElementById('f-stn'),af=document.getElementById('f-sta');if(nf)nf.value=e.target.value;if(af)af.value='';});
 /* 주소 칸에 지도 링크를 붙이면 장소 이름을 바로 채워요 (비어 있을 때만, 채운 뒤에도 고칠 수 있어요) */
 document.addEventListener('input',function(e){if(!e.target||e.target.id!=='f-sta')return;var v=e.target.value,sh=parseShare(v),nf=document.getElementById('f-stn');if(!sh||!nf)return;
   function put(n){if(n&&nf.isConnected&&(!nf.value.trim()||nf.dataset.auto===nf.value)){nf.value=n;nf.dataset.auto=n;}}
