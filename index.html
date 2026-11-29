@@ -1096,7 +1096,7 @@ function rtHtml(t,its,a,b){
   var fare=m!=='x'||!(v[0]>0)?'':kk?(v[3]>0?' · 약 '+(Math.round(v[3]/100)*100).toLocaleString('ko-KR')+'원 예상':''):abroad()?' · 약 '+(Math.round((700+Math.ceil(Math.max(0,v[0]-1500)/300)*100)*1.05/100)*100).toLocaleString('ko-KR')+'엔 예상':'';
   if(kk)v=v[0]>0?(m==='w'?[v[0],v[0]/70*60,'w']:[v[0],v[1],'d']):v;
   /* 예전에 노선 없이 저장된 대중교통 구간은 한 번 다시 물어요 */
-  if(!kk&&v[2]!=='t'&&rtTr(v[2])&&v[0]>0&&v[4]===''&&!rtBusy[k+'#f']){rtBusy[k+'#f']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
+  if(!kk&&rtTr(v[2])&&v[0]>0&&v[4]===''&&v[5]!==2&&!rtBusy[k+'#f']){rtBusy[k+'#f']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',wk=rtTr(v[2])&&v[4]==='',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':wk?'도보':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare+(wk?' (걷는 게 빨라요)':''):lab+' 길 없음';/* 대중교통으로 물었는데 탈 게 없으면 구글이 걷는 길만 줘요 */
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
@@ -1115,8 +1115,8 @@ function rtCall(a,b,m,when){
   if(m==='k')return fetch('https://apis-navi.kakaomobility.com/v1/directions?origin='+a.x+','+a.y+'&destination='+b.x+','+b.y+'&priority=RECOMMEND&summary=true',{headers:{Authorization:'KakaoAK '+window.TB_KREST}})
     .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&(j.msg||j.message))||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.result_code===0&&x.summary&&x.summary.distance?[x.summary.distance,x.summary.duration||0,'d',(x.summary.fare&&x.summary.fare.taxi)||0]:null;});});
   return fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':window.TB_GMAP,'X-Goog-FieldMask':'routes.distanceMeters,routes.duration'+(rtTr(m)?',routes.legs.steps.transitDetails.transitLine.vehicle.type,routes.legs.steps.transitDetails.transitLine.nameShort,routes.legs.steps.transitDetails.transitLine.name':'')},
-    body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:rtTr(m)?'TRANSIT':{w:'WALK',d:'DRIVE'}[m],transitPreferences:RT_TM[m]?{allowedTravelModes:RT_TM[m]}:undefined,departureTime:rtTr(m)&&when?when:undefined,languageCode:'ko'})})
-  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var x=j&&j.routes&&j.routes[0];return x&&x.distanceMeters?(rtTr(m)?[x.distanceMeters,parseInt(x.duration,10)||0,m,0,rtLines(x)]:[x.distanceMeters,parseInt(x.duration,10)||0,m]):null;});});
+    body:JSON.stringify({origin:{location:{latLng:{latitude:a.y,longitude:a.x}}},destination:{location:{latLng:{latitude:b.y,longitude:b.x}}},travelMode:rtTr(m)?'TRANSIT':{w:'WALK',d:'DRIVE'}[m],transitPreferences:RT_TM[m]?{allowedTravelModes:RT_TM[m]}:undefined,computeAlternativeRoutes:rtTr(m)||undefined,departureTime:rtTr(m)&&when?when:undefined,languageCode:'ko'})})
+  .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error((j&&j.error&&j.error.message)||('HTTP '+r.status));e.st=r.status;throw e;}var rs=(j&&j.routes)||[],x=rs[0];/* 대중교통: 구글이 걷는 길을 첫 번째로 줄 때가 있어서, 실제로 뭘 타는 길을 골라요 */if(rtTr(m))x=rs.filter(function(y){return rtLines(y);})[0]||x;return x&&x.distanceMeters?(rtTr(m)?[x.distanceMeters,parseInt(x.duration,10)||0,m,0,rtLines(x),2]:[x.distanceMeters,parseInt(x.duration,10)||0,m]):null;});});
 }
 function rtOne(q){var tid=q[0],a=q[1],b=q[2],m=q[3],k=q[4],when=q[5];
   /* 대중교통 길이 없으면(밤늦게, 노선 없음) 차로 한 번 더 재요 */
