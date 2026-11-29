@@ -347,6 +347,8 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .ev.on .rm{right:52px;top:2px}.ev.on .dh{right:4px;top:2px}
 
 .ev-m .tag{border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted)}
+/* 할 일·살 물건은 글자 수 제한 없이 전부 보여요 */
+.it.ck .it-m .it-t,.it.ck .it-t{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .ev-leg-w{display:flex;align-items:baseline;gap:6px;margin-top:8px}.ev-leg-w .ev-leg{display:inline;margin-top:0}.ev-leg-g{font-size:11px;color:var(--ink,inherit);text-decoration:none;font-weight:600;white-space:nowrap}
 .ev-leg{display:block;background:none;border:0;padding:0;min-height:0;text-align:left;font-family:inherit;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .ev-m a{color:var(--ink);text-underline-offset:3px}
@@ -1253,7 +1255,7 @@ var HEART='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6-3.8-
 function itemHTML(it,s,t,tag){
   var conf=isConf(it),likes=likeIds(it),mine=uid&&likes.indexOf(uid)>-1,open=openId===it.id;
   var both=!s.check&&likes.length>=2,isNew=seenAt&&it.createdBy&&it.createdBy!==uid&&(it.createdAt||0)>seenAt;
-  var h='<article class="it'+(conf&&!s.check?' conf':'')+(it.done?' done':'')+(open?' op':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
+  var h='<article class="it'+(s.check?' ck':'')+(conf&&!s.check?' conf':'')+(it.done?' done':'')+(open?' op':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
   if(s.check){var myOn=it.who?!!it.done:!!(it.doneBy&&it.doneBy[uid]);h+='<button class="chk" role="checkbox" aria-checked="'+myOn+'" aria-label="'+esc(it.who?s.doneWord:'내 '+s.doneWord)+'" data-act="check">'+CHECK_SVG+'</button>';}
   else{
     var pl=(pulse&&pulse.id===it.id&&Date.now()-pulse.t<700)?pulse:null,pts='';
@@ -2506,7 +2508,7 @@ function openItemForm(opts){
   }
   /* 링크를 맨 위에: 붙여넣으면 이름·위치·메뉴가 자동으로 채워져요 */
   if(!isMust)h+='<label>지도 주소 (링크) <small class="mut">붙여넣으면 나머지는 자동으로 채워져요</small><input id="f-link" inputmode="url" maxlength="300" placeholder="지도 공유 내용 붙여넣기" value="'+esc(val('link'))+'"></label>';
-  h+='<label>'+LAB[sec][0]+'<input id="f-title" maxlength="80" placeholder="'+esc(LAB[sec][1])+'" value="'+esc(val('title'))+'"></label>';
+  h+='<label>'+LAB[sec][0]+'<input id="f-title" maxlength="'+(isMust?2000:80)+'" placeholder="'+esc(LAB[sec][1])+'" value="'+esc(val('title'))+'"></label>';
   if(DESC[sec])h+='<label>'+DESC[sec][0]+'<input id="f-desc" maxlength="80" placeholder="'+esc(DESC[sec][1])+'" value="'+esc(val('desc'))+'"></label>';
   if(DESC[sec]){
     h+='<label>위치<input id="f-area" maxlength="30" placeholder="'+esc(areaEx(3).length?'예) '+areaEx(3).join(', '):'예) 동네 이름')+'" value="'+esc(val('area'))+'"></label>';
@@ -2718,7 +2720,7 @@ var quickSave=guarded(function(sec,txt,sh,gp){
   if(gp&&gp.name&&sh)sh.name=gp.name;
   if(sh&&!sh.name){openItemForm({section:s.key,pre:{link:sh.url}});return;}
   if(sh){link=sh.url;addr=sh.addr||(gp&&gp.addr)||'';area=sh.area||(gp&&gp.addr?areaFromAddr(gp.addr):'');title=sh.name;}
-  var data={tripId:tripId,section:s.key,title:title.slice(0,80),memo:'',desc:'',link:link,status:'idea',done:false,likes:{},createdBy:uid,createdAt:Date.now()};
+  var data={tripId:tripId,section:s.key,title:s.key==='must'?title.slice(0,2000):title.slice(0,80),memo:'',desc:'',link:link,status:'idea',done:false,likes:{},createdBy:uid,createdAt:Date.now()};
   if(s.key==='must')data.kind=window.mustKind==='shop'?'shop':'todo';
   if(DESC[s.key]){data.area=area;if(addr)data.addr=addr;if(gp&&gp.t)data.desc=gp.t;if(gp&&gp.h)data.memo=gp.h;if(gp&&gp.y!=null&&gp.x!=null){data.geo={x:+gp.x,y:+gp.y,g:1};addr=addr||'-';}}
   if(dupStop(data))return;
