@@ -314,6 +314,11 @@ a.it-t:active,.ev-n a:active,.pr-n a:active{opacity:.55}
 .it.flash,.ev.flash{animation:tbflash 1.4s ease}
 @keyframes tbflash{0%,40%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .tl-list.num .ev[data-n]::before{content:attr(data-n);box-sizing:border-box;width:18px;height:18px;left:-30px;top:0;display:flex;align-items:center;justify-content:center;font:800 10px/1 var(--font-body),sans-serif;font-variant-numeric:tabular-nums;text-align:center;color:#0A0A0A;background:var(--dc,var(--accent))}
+/* 지금 진행 중인 일정의 번호 칩: 은은하게 숨 쉬듯 빛나요 */
+.ev.now::before{animation:nowGlow 2.4s ease-in-out infinite}
+.tl-list.num .ev.now[data-n]::before{animation:nowGlow 2.4s ease-in-out infinite}
+@keyframes nowGlow{0%,100%{box-shadow:0 0 0 3px var(--surface),0 0 0 3px color-mix(in srgb,var(--dc,var(--accent)) 0%,transparent)}50%{box-shadow:0 0 0 3px var(--surface),0 0 10px 6px color-mix(in srgb,var(--dc,var(--accent)) 70%,transparent)}}
+@media (prefers-reduced-motion:reduce){.ev.now::before,.tl-list.num .ev.now[data-n]::before{animation:none;box-shadow:0 0 0 3px var(--surface),0 0 8px 4px color-mix(in srgb,var(--dc,var(--accent)) 60%,transparent)}}
 .tl-list{position:relative;margin:8px 0 14px 5px;padding-left:20px;border-left:1px solid var(--line)}
 .ev{position:relative;padding:0 78px 12px 0}
 .rm{position:absolute;right:44px;top:-4px;width:34px;height:34px;display:grid;place-items:center;border:0;background:none;color:var(--muted);border-radius:8px;padding:0}.rm svg{width:15px;height:15px}.rm:hover{color:var(--ink)}
@@ -349,7 +354,7 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .ev-m .tag{border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted)}
 /* 할 일·살 물건은 글자 수 제한 없이 전부 보여요 */
 .it.ck .it-m .it-t,.it.ck .it-t{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
-.ev-leg-w{display:flex;align-items:baseline;gap:6px;margin-top:8px}.ev-leg-w .ev-leg{display:inline;margin-top:0}.ev-leg-g{font-size:11px;color:var(--ink,inherit);text-decoration:none;font-weight:600;white-space:nowrap}
+.ev-leg-w{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;margin-top:8px}.ev-leg-w .ev-leg{display:inline;margin-top:0;white-space:nowrap}.ev-leg-g{font-size:11px;color:var(--ink,inherit);text-decoration:none;font-weight:600;white-space:nowrap}
 .ev-leg{display:block;background:none;border:0;padding:0;min-height:0;text-align:left;font-family:inherit;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .ev-m a{color:var(--ink);text-underline-offset:3px}
 .ev-m select{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px;min-height:26px;font-size:12px}
@@ -2046,7 +2051,8 @@ function renderTimeline(t,its){
     }
     var ns=nightStay[d];if(ns&&(sel!=='all'||ns!==nightStay[d-1])&&!dd.some(function(x){return x.sid===ns.id;}))tp.push({i:{pseudo:true,place:ns.title,title:ns.title,sid:ns.id,addr:ns.addr,geo:ns.geo},t:'숙',c:'h',sub:dayLabel(t,d)+' 묵는 숙소 · '+ns.title});
     if(dd.length){var dc=sel==='all'?DAYC[(d-1)%DAYC.length]:'';dd.forEach(function(i,k){if(i.section==='stop'&&!stopLoc(i))return;tp.push({i:i,t:String(k+1),c:'',g:d,col:dc,sub:dayLabel(t,d)+' · '+(k+1)+'번째'+(i.time?' · '+i.time:'')});});if(dc)tleg+='<span><i style="background:'+dc+'"></i>'+esc(dayLabel(t,d))+'</span>';}
-    if(dd.length){h+='<div class="tl-list'+(window.TB_KAKAO?' num':'')+'">';dd.forEach(function(i,k){var lg=rtHtml(t,its,i,dd[k+1]);h+=ev(i,k+1,sel==='all'?DAYC[(d-1)%DAYC.length]:'').replace(/<\/div>$/,lg+'</div>');});h+='</div>';}
+    var nw=d===tdn?nowIdx(dd):-1;
+    if(dd.length){h+='<div class="tl-list'+(window.TB_KAKAO?' num':'')+'">';dd.forEach(function(i,k){var lg=rtHtml(t,its,i,dd[k+1]),e=ev(i,k+1,sel==='all'?DAYC[(d-1)%DAYC.length]:'').replace(/<\/div>$/,lg+'</div>');if(k===nw)e=e.replace('<div class="ev','<div class="ev now');h+=e;});h+='</div>';}
     else h+='<div class="tl-list"><div class="tl-empty">'+(canWrite?(fineMouse()?'아직 비어 있어요. 후보지를 여기로 끌어 오세요.':'아직 비어 있어요. 후보지를 꾹 눌러 여기로 끌어 오세요.'):'아직 비어 있어요.')+'</div></div>';
     if(canWrite)h+='<button type="button" class="tl-add" data-act="stopadd" data-d="'+d+'">'+PLUS_SVG+'장소 추가</button>';
     h+='</div>';
@@ -2231,6 +2237,12 @@ function summaryHTML(t,its){
   return '<div class="bar"><span class="dd">'+esc(big)+'</span><span class="dt">'+esc(t.dates||'날짜 미정')+' · '+(t.days||2)+'일</span><span class="st">확정 <b>'+conf+'</b> · 후보 <b>'+cand+'</b> · 해야 할 일 <b>'+td+'/'+tt+'</b></span><span class="sp"></span><span class="who"><button class="linkbtn" data-act="myname">'+esc(uid?nameOf(uid):'이름')+'</button>'+mateHTML()+'</span>'+'<button class="gear" data-act="settings" aria-label="여행 설정" title="여행 설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>';
 }
 /* 여행 중이면 맨 위에 얇은 한 줄: 오늘 다음 일정 + 길찾기 */
+/* 오늘 타임라인에서 지금 진행 중인 일정: 시간이 지난 마지막 일정이에요. 하루 마지막 일정은 3시간 지나면 끝난 걸로 봐요 */
+setInterval(function(){var a=document.activeElement;if(document.hidden||dragActive||!trip()||modal&&modal.innerHTML&&modal.offsetParent||a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;render();},60000);/* 1분마다 '지금 진행 중' 표시와 '다음' 배너를 새로 맞춰요 (글 쓰는 중이나 창이 떠 있을 땐 건너뛰어요) */
+function nowIdx(list){var now=new Date(),cur=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2),last=-1;
+  list.forEach(function(i,k){if(i.time&&i.time<=cur)last=k;});
+  if(last<0)return -1;var it=list[last];if(last===list.length-1){var e=/^\d\d:\d\d$/.test(it.arrive||'')?it.arrive:it.time,m=+e.slice(0,2)*60+ +e.slice(3)+180;if(now.getHours()*60+now.getMinutes()>m)return -1;}
+  return last;}
 function todayBand(t,its){
   var dn=todayDayOf(t);if(!dn)return '';
   /* 타임라인과 같은 목록·같은 순서(교통, 숙소 체크인 포함)에서, 시간이 이미 지난 마지막 일정의 바로 다음 것을 보여 줘요 */
