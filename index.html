@@ -1277,7 +1277,7 @@ var CHECK_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 var HEART='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6-3.8-6-8A3.4 3.4 0 0 1 10 6.4 3.4 3.4 0 0 1 16 8.5c0 4.2-6 8-6 8z" stroke-linejoin="round"/></svg>';
 /* 쇼핑 리스트 한 줄: 체크 | 사진 | 한국어 이름, 일본어 이름, 메모, 파는 곳. 줄을 누르면 가게에서 보여 줄 화면이 떠요 */
 function shopRowHTML(it,s){
-  var myOn=it.both?!!(it.doneBy&&it.doneBy[uid]):!!it.done;/* 둘 다 살 거는 각자 체크해요 */
+  var myOn=it.both?!!(it.doneBy&&it.doneBy[uid]):!!it.done;/* 예전 항목은 원래 체크 그대로 *//* 둘 다 살 거는 각자 체크해요 */
   var h='<article class="it ck sp'+(myOn?' done':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
   h+='<button class="chk" role="checkbox" aria-checked="'+myOn+'" aria-label="샀어요" data-act="check">'+CHECK_SVG+'</button>';
   if(it.img)h+='<button type="button" class="sp-img" data-act="shopview" aria-label="크게 보기"><img src="'+esc(it.img)+'" alt="" loading="lazy"></button>';
@@ -1290,6 +1290,7 @@ function shopRowHTML(it,s){
   h+='<span class="it-ed mv"><button class="ib ed" data-act="edit" aria-label="수정" title="수정">'+EDIT_SVG+'</button><button class="ib ed'+(armed===it.id?' warn':'')+'" data-act="del" aria-label="'+(armed===it.id?'한 번 더 누르면 삭제':'삭제')+'" title="삭제">'+(armed===it.id?'<b>삭제</b>':TRASH_SVG)+'</button></span>';
   return h+'</div></article>';
 }
+function shopShared(i){return !!i.both||!i.createdBy||!members[i.createdBy]||(i.createdAt||0)<1795922400000;}
 function openShopView(it){
   if(!it)return;
   modal.innerHTML='<div class="card shv" data-id="'+esc(it.id)+'">'+(it.img?'<img src="'+esc(it.img)+'" alt="">':'')
@@ -1385,8 +1386,9 @@ function renderSection(key,its,t){
   if(key==='food'&&canWrite&&useKakao())h+='<button class="rc-open" data-act="rcopen">맛집 추천 보기 <span aria-hidden="true">›</span></button>';
   if(key==='must'&&window.mustKind!=='shop'){h+='<div class="areaf"><button data-act="mustf" data-v="" aria-pressed="'+(!mustMine)+'">전체</button><button data-act="mustf" data-v="1" aria-pressed="'+mustMine+'">내 할 일</button></div>';if(mustMine)list=list.filter(function(i){return i.who?i.who===uid:!(i.doneBy&&i.doneBy[uid]);});}
   if(key==='must')list=list.filter(function(i){return i.kind!=='note'&&(i.kind==='shop'?'shop':'todo')===(window.mustKind==='shop'?'shop':'todo');});
-  /* 쇼핑 리스트: 각자 자기가 적은 것만, '둘 다 살 거'는 둘 다 보여요 */
-  if(key==='must'&&window.mustKind==='shop')list=list.filter(function(i){return i.both||!i.createdBy||i.createdBy===uid;});
+  /* 쇼핑 리스트: 각자 자기가 적은 것만, '둘 다 살 거'는 둘 다 보여요.
+     이 기능 전에 적은 것(11/29 12:20 이전)과 지금 멤버가 아닌 사람이 적은 것은 둘 다 보여요 */
+  if(key==='must'&&window.mustKind==='shop')list=list.filter(function(i){return shopShared(i)||i.createdBy===uid;});
   if(!list.length)return h+'<div class="empty">'+esc(EMPTY[all?'all':key]||EMPTY.all)+'</div>';
   list.sort(function(x,y){var cx=isConf(x)&&!secOf(x.section).check?1:0,cy=isConf(y)&&!secOf(y.section).check?1:0;var mx=x.section==='must'?1:0,my=y.section==='must'?1:0;return mx-my||((x.done?1:0)-(y.done?1:0))||(areaRank(x)-areaRank(y))||String(x.area||'').localeCompare(String(y.area||''))||cy-cx||(x.createdAt||0)-(y.createdAt||0);});
   if(useMap()&&key!=='must'&&list.length){
