@@ -352,6 +352,25 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .ev-m .tag{border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted)}
 /* 할 일·살 물건은 글자 수 제한 없이 전부 보여요 */
 .it.ck .it-m .it-t,.it.ck .it-t{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+/* 쇼핑 리스트: 사진 | 한국어 이름 / 일본어 이름 / 메모 / 파는 곳 */
+.it.sp .it-r{align-items:flex-start;padding-top:12px;padding-bottom:12px}
+.it.sp .chk{margin-top:2px}
+.sp-img{flex:none;width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--soft);margin-right:12px;display:grid;place-items:center;color:var(--muted);cursor:pointer}
+.sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img svg{width:22px;height:22px}
+.sp-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
+.sp-k{font-weight:700;font-size:15px;line-height:1.35}
+.sp-j{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",var(--font-body);font-weight:600;font-size:14px;line-height:1.4}
+.sp-n{font-size:12.5px;color:var(--muted);line-height:1.45}
+.sp-st{align-self:flex-start;margin-top:3px;font-size:11.5px;font-weight:600;background:var(--accent);color:var(--accent-ink);border:1px solid var(--ink);border-radius:999px;padding:0 9px;line-height:1.6}
+.it.sp.done .sp-k,.it.sp.done .sp-j{color:#B5B5B5;font-weight:500}.it.sp.done .sp-img{opacity:.45}.it.sp.done .sp-st{background:transparent;color:var(--muted);border-color:var(--line)}
+/* 가게에서 보여 주기: 사진 크게 + 일본어 이름 크게 */
+.shv{gap:12px}.shv img{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:14px;background:var(--soft)}
+.shv-j{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",var(--font-body);font-weight:700;font-size:26px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.shv-k{font-size:14px;color:var(--muted);line-height:1.45}
+.shv-k b{color:var(--ink);font-weight:700}
+.f-ja{display:flex;gap:8px;align-items:center}.f-ja input{flex:1;min-width:0}.f-ja .btn{flex:none}
+.f-img{display:flex;flex-direction:column;gap:8px}.f-img img{max-width:100%;max-height:180px;object-fit:contain;border-radius:12px;border:1px solid var(--line);align-self:flex-start}.f-img-b{display:flex;gap:14px}.f-img .lb{cursor:pointer}
+.add-b.qimg{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.add-b.qimg svg{width:20px;height:20px}
 .ev-leg-w{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;margin-top:8px}.ev-leg-w .ev-leg{display:inline;margin-top:0;white-space:nowrap}.ev-leg-g{font-size:11px;color:var(--ink,inherit);text-decoration:none;font-weight:600;white-space:nowrap}
 .ev-leg{display:block;background:none;border:0;padding:0;min-height:0;text-align:left;font-family:inherit;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .ev-m a{color:var(--ink);text-underline-offset:3px}
@@ -1255,7 +1274,44 @@ var CHECK_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 
 /* ---------- views ---------- */
 var HEART='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6-3.8-6-8A3.4 3.4 0 0 1 10 6.4 3.4 3.4 0 0 1 16 8.5c0 4.2-6 8-6 8z" stroke-linejoin="round"/></svg>';
+/* 쇼핑 리스트 한 줄: 체크 | 사진 | 한국어 이름, 일본어 이름, 메모, 파는 곳. 줄을 누르면 가게에서 보여 줄 화면이 떠요 */
+function shopRowHTML(it,s){
+  var myOn=it.who?!!it.done:!!(it.doneBy&&it.doneBy[uid]);
+  var h='<article class="it ck sp'+(it.done?' done':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
+  h+='<button class="chk" role="checkbox" aria-checked="'+myOn+'" aria-label="'+esc(it.who?'샀어요':'내가 샀어요')+'" data-act="check">'+CHECK_SVG+'</button>';
+  if(it.img)h+='<button type="button" class="sp-img" data-act="shopview" aria-label="크게 보기"><img src="'+esc(it.img)+'" alt="" loading="lazy"></button>';
+  else if(canWrite)h+='<button type="button" class="sp-img" data-act="edit" aria-label="사진 넣기" title="사진 넣기">'+PHOTO_SVG+'</button>';
+  var who='';
+  if(it.who)who=esc(nameOf(it.who))+' 담당';
+  else if(memberIds().length>1&&it.doneBy&&Object.keys(it.doneBy).some(function(m){return it.doneBy[m];}))who=memberIds().filter(function(m){return it.doneBy[m];}).map(function(m){return esc(nameOf(m))+' ✓';}).join(' · ');
+  var note=[it.memo?linkify(it.memo):'',who].filter(Boolean).join(' · ');
+  h+='<div class="sp-m" data-act="shopview" role="button" tabindex="0"><span class="sp-k">'+esc(it.title)+'</span>'
+    +(it.ja?'<span class="sp-j" lang="ja">'+esc(it.ja)+'</span>':'')
+    +(note?'<span class="sp-n">'+note+'</span>':'')
+    +(it.store?'<span class="sp-st">'+esc(it.store)+'</span>':'')+'</div>';
+  h+='<span class="it-ed mv"><button class="ib ed" data-act="edit" aria-label="수정" title="수정">'+EDIT_SVG+'</button><button class="ib ed'+(armed===it.id?' warn':'')+'" data-act="del" aria-label="'+(armed===it.id?'한 번 더 누르면 삭제':'삭제')+'" title="삭제">'+(armed===it.id?'<b>삭제</b>':TRASH_SVG)+'</button></span>';
+  return h+'</div></article>';
+}
+function openShopView(it){
+  if(!it)return;
+  modal.innerHTML='<div class="card shv" data-id="'+esc(it.id)+'">'+(it.img?'<img src="'+esc(it.img)+'" alt="">':'')
+    +(it.ja?'<div class="shv-j" lang="ja">'+esc(it.ja)+'</div><div class="shv-k"><b>'+esc(it.title)+'</b>'+(it.store?' · '+esc(it.store):'')+'</div>'
+      :'<div class="shv-j">'+esc(it.title)+'</div>'+(it.store?'<div class="shv-k">'+esc(it.store)+'</div>':''))
+    +(it.memo?'<div class="shv-k">'+linkify(it.memo)+'</div>':'')
+    +'<div class="foot">'+(canWrite?'<button class="btn" data-act="shopedit">수정</button>':'<span></span>')+'<div class="r"><button class="btn pri" data-act="close">닫기</button></div></div></div>';
+  modal.className='on';
+}
+/* 일본어 이름 칸: 한국어 이름을 구글 번역으로 채워요 (제품명은 틀릴 수 있어서 고칠 수 있게 칸에만 넣어요) */
+function shopTranslate(){
+  var f=document.getElementById('f-title'),j=document.getElementById('f-ja');if(!f||!j)return;
+  var q=f.value.trim();if(!q){toast('살 물건 이름을 먼저 적어 주세요');f.focus();return;}
+  var b=document.querySelector('[data-act=shopja]');if(b){b.disabled=true;b.textContent='…';}
+  fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=ja&dt=t&q='+encodeURIComponent(q)).then(function(r){return r.json();}).then(function(d){
+    var o=(d&&d[0]||[]).map(function(x){return x&&x[0]||'';}).join('').trim();if(!o)throw 0;j.value=o;
+  }).catch(function(){toast('번역하지 못했어요. 직접 적어 주세요');}).then(function(){if(b){b.disabled=false;b.textContent='번역';}});
+}
 function itemHTML(it,s,t,tag){
+  if(s.check&&it.kind==='shop')return shopRowHTML(it,s);
   var conf=isConf(it),likes=likeIds(it),mine=uid&&likes.indexOf(uid)>-1,open=openId===it.id;
   var both=!s.check&&likes.length>=2,isNew=seenAt&&it.createdBy&&it.createdBy!==uid&&(it.createdAt||0)>seenAt;
   var h='<article class="it'+(s.check?' ck':'')+(conf&&!s.check?' conf':'')+(it.done?' done':'')+(open?' op':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
@@ -1324,7 +1380,7 @@ function renderSection(key,its,t){
   var a=secOf(addSec);
   var dis=canWrite?'':' disabled';
   var qph=key==='must'?(window.mustKind==='shop'?'살 물건 적기':'할 일 적기'):'지도 링크 붙여넣기 · 이름만 써도 돼요';
-  var h='<div class="addbar qa">'+(canWrite&&!all?'<input class="quick" data-quick="'+(key==='must'?'m':'q')+'" enterkeyhint="done" autocomplete="off" placeholder="'+esc(qph)+'" aria-label="빠르게 등록" value="'+esc(quickVals[key==='must'?'m':'q']||'')+'">':'')+'<button class="add-b" data-act="add" data-sec="'+(all?'':key)+'"'+dis+'>'+(key==='must'?'+ 추가':'+ 등록하기')+'</button></div>';
+  var h='<div class="addbar qa">'+(canWrite&&!all?'<input class="quick" data-quick="'+(key==='must'?'m':'q')+'" enterkeyhint="done" autocomplete="off" placeholder="'+esc(qph)+'" aria-label="빠르게 등록" value="'+esc(quickVals[key==='must'?'m':'q']||'')+'">':'')+(key==='must'&&window.mustKind==='shop'&&canWrite?'<label class="add-b qimg" aria-label="캡처로 추가" title="캡처로 추가">'+PHOTO_SVG+'<input type="file" accept="image/*" data-qimg="1" hidden></label>':'')+'<button class="add-b" data-act="add" data-sec="'+(all?'':key)+'"'+dis+'>'+(key==='must'?'+ 추가':'+ 등록하기')+'</button></div>';
   if(false&&areas.length&&!all){h+='<div class="areaf"><button data-act="areaf" data-v="" aria-pressed="'+(areaFilter==='')+'">전체 위치</button>';areas.forEach(function(x){h+='<button data-act="areaf" data-v="'+esc(x)+'" aria-pressed="'+(areaFilter===x)+'">'+esc(x)+'</button>';});h+='</div>';}
   if(false)list=list.filter(function(i){return i.area===areaFilter;});
   if(key==='must'&&!all)h=mustKindHTML()+h;
@@ -2417,6 +2473,16 @@ function disablePush(){var tok=pg(),u=fbUser();ps('');
 function pushRefresh(){if(!window.TB_BOARD||!VAPID||!pushOn())return;
   pushToken().then(function(tok){if(tok&&tok!==pg())return savePushToken(tok);}).catch(function(){});}
 var BELL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>';
+/* 쇼핑 리스트 사진: 캡처를 줄여서(긴 변 640px, JPEG, 120KB 이하) 항목에 같이 저장해요. 따로 저장소가 필요 없어요 */
+var formImg,PHOTO_SVG='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="15" height="11" rx="2.5"/><path d="M7 5l1.2-2h3.6L13 5"/><circle cx="10" cy="10.5" r="3"/></svg>';
+function imgShrink(file,cb){if(!file)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.7,d=c.toDataURL('image/jpeg',q);while(d.length>120000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q);}cb(d);};im.onerror=function(){toast('사진을 읽지 못했어요');};im.src=r.result;};r.readAsDataURL(file);}
+function imgFormHTML(src){return '<div class="f-img" id="f-img">'+imgFormInner(src)+'</div>';}
+function imgFormInner(src){return (src?'<img src="'+esc(src)+'" alt="">':'')+'<div class="f-img-b"><label class="lb">'+(src?'사진 바꾸기':'사진 넣기 (캡처)')+'<input type="file" accept="image/*" id="f-imgf" hidden></label>'+(src?'<button type="button" class="lb" data-act="imgrm">사진 빼기</button>':'')+'</div>';}
+function imgFormSet(src){var b=document.getElementById('f-img');if(b)b.innerHTML=imgFormInner(src);}
+document.addEventListener('change',function(e){var t=e.target;if(!t||!t.files||!t.files[0])return;
+  if(t.id==='f-imgf')imgShrink(t.files[0],function(d){formImg=d;imgFormSet(d);});
+  else if(t.dataset&&t.dataset.qimg)imgShrink(t.files[0],function(d){openItemForm({section:'must',pre:{img:d}});setTimeout(function(){var f=document.getElementById('f-title');if(f)f.focus();},60);});
+  t.value='';});
 function closeModal(){modal.className='';modal.innerHTML='';delete modal.dataset.geox;delete modal.dataset.geoy;}
 var MODES=[['plane','비행기'],['train','기차'],['car','자가용'],['rent','렌트카'],['bus','버스'],['ship','배'],['etc','기타']];
 var MODE_HINT={
@@ -2507,6 +2573,7 @@ function openItemForm(opts){
   if(sec0==='transport'){openTransportForm(opts.item||null);return;}
   if(sec0==='stay'){openStayForm(opts.item||null);return;}
   var t=trip(),it=opts.item||null,pre=opts.pre||{},sec=sec0||'food',s=secOf(sec),isMust=sec==='must';
+  var isShop=isMust&&(it?it.kind==='shop':window.mustKind==='shop');formImg='img' in pre?pre.img:undefined;
   var LAB={spot:['이름','예) 가볼 만한 곳 이름'],food:['상호명','예) 가게 이름'],cafe:['상호명','예) 카페 이름'],play:['이름','예) 전시, 체험 이름'],shop:['상호명','예) 편집샵, 시장 이름'],must:['할 일','예) 렌트카 예약, 환전']};
   function val(k){if(k in pre)return pre[k]||'';return it?(it[k]||''):'';}
   var h='<div class="card"><h3>'+(it?'항목 수정':'등록하기')+'</h3>';
@@ -2518,16 +2585,22 @@ function openItemForm(opts){
   }
   /* 링크를 맨 위에: 붙여넣으면 이름·위치·메뉴가 자동으로 채워져요 */
   if(!isMust)h+='<label>지도 주소 (링크) <small class="mut">붙여넣으면 나머지는 자동으로 채워져요</small><input id="f-link" inputmode="url" maxlength="300" placeholder="지도 공유 내용 붙여넣기" value="'+esc(val('link'))+'"></label>';
-  h+='<label>'+LAB[sec][0]+'<input id="f-title" maxlength="'+(isMust?2000:80)+'" placeholder="'+esc(LAB[sec][1])+'" value="'+esc(val('title'))+'"></label>';
+  if(isShop)h+=imgFormHTML(val('img'));
+  h+='<label>'+(isShop?'살 물건':LAB[sec][0])+'<input id="f-title" maxlength="'+(isMust?2000:80)+'" placeholder="'+esc(isShop?'예) 오타이산 가루 소화제 50포':LAB[sec][1])+'" value="'+esc(val('title'))+'"></label>';
+  if(isShop){
+    h+='<label>일본어 이름 <small class="mut">가게에서 이 이름을 크게 보여 줘요</small><span class="f-ja"><input id="f-ja" lang="ja" maxlength="120" placeholder="예) 太田胃散〈分包〉50包" value="'+esc(val('ja'))+'"><button type="button" class="btn sm" data-act="shopja">번역</button></span></label>';
+    var stores=[];items.forEach(function(x){if(x.kind==='shop'&&x.tripId===tripId&&x.store&&stores.indexOf(x.store)<0)stores.push(x.store);});
+    h+='<label>파는 곳<input id="f-store" maxlength="40" placeholder="예) 드럭스토어, 무인양품" list="f-stores" value="'+esc(val('store'))+'"></label>'+(stores.length?'<datalist id="f-stores">'+stores.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>':'');
+  }
   if(DESC[sec])h+='<label>'+DESC[sec][0]+'<input id="f-desc" maxlength="80" placeholder="'+esc(DESC[sec][1])+'" value="'+esc(val('desc'))+'"></label>';
   if(DESC[sec]){
     h+='<label>위치<input id="f-area" maxlength="30" placeholder="'+esc(areaEx(3).length?'예) '+areaEx(3).join(', '):'예) 동네 이름')+'" value="'+esc(val('area'))+'"></label>';
     var AG=areaGroups();if(AG.length){h+='<div class="areas">';AG.forEach(function(g){h+='<div class="ag"><span class="agl">'+g[0]+'</span>';g.slice(1).forEach(function(a){h+='<button type="button" class="cp" data-area="'+esc(a)+'">'+esc(a)+'</button>';});h+='</div>';});h+='</div>';}
   }
-  if(isMust){var cw=it?(it.who||''):(pre.who||'');h+='<div><div class="lab2">누가 할까요?</div><div class="pk-c" id="f-who"><button type="button" class="cp" data-who="" aria-pressed="'+(!cw)+'">같이 (각자 체크)</button>';memberIds().forEach(function(m){h+='<button type="button" class="cp" data-who="'+esc(m)+'" aria-pressed="'+(cw===m)+'">'+esc(nameOf(m))+'</button>';});h+='</div></div>';}
+  if(isMust){var cw=it?(it.who||''):(pre.who||'');h+='<div><div class="lab2">'+(isShop?'누가 살까요?':'누가 할까요?')+'</div><div class="pk-c" id="f-who"><button type="button" class="cp" data-who="" aria-pressed="'+(!cw)+'">같이 (각자 체크)</button>';memberIds().forEach(function(m){h+='<button type="button" class="cp" data-who="'+esc(m)+'" aria-pressed="'+(cw===m)+'">'+esc(nameOf(m))+'</button>';});h+='</div></div>';}
   if(!isMust)h+='<label>주소 <small class="mut">지도 위치에 써요. 지도 공유 내용을 붙여넣으면 자동으로 들어가요</small><input id="f-addr" maxlength="120" placeholder="'+esc(addrEx())+'" value="'+esc(val('addr'))+'"></label>';
   if(!isMust)h+='<div class="geo-f"><span id="f-geo-st"></span><button type="button" class="lb" data-act="fgeo">지도에서 위치 고르기</button></div><div id="f-geo-box"></div>';
-  h+='<label>메모<textarea id="f-memo" maxlength="400" placeholder="영업시간, 가격, 예약 여부, 가고 싶은 이유">'+esc(val('memo'))+'</textarea></label>';
+  h+='<label>메모<textarea id="f-memo" maxlength="400" placeholder="'+(isShop?'예) 속쓰림·더부룩할 때, 3개':'영업시간, 가격, 예약 여부, 가고 싶은 이유')+'">'+esc(val('memo'))+'</textarea></label>';
   if(it&&s.sched)h+='<div class="row"><label>일차<select id="f-day">'+dayOptions(t,it.day||0)+'</select></label><label>시간<input id="f-time" type="time" value="'+esc(it.time||'')+'"></label></div>';
   h+='<div class="foot"><button class="btn" data-act="close">취소</button><div class="r"><button class="btn pri" data-act="saveitem" data-sec="'+sec+'" data-id="'+(it?esc(it.id):'')+'">저장</button></div></div></div>';
   modal.innerHTML=h;modal.className='on';
@@ -2538,7 +2611,8 @@ function openItemForm(opts){
   var fc=document.getElementById('f-cats');
   if(fc)fc.addEventListener('click',function(e){var b=e.target.closest('.mchip');if(!b)return;
     function g(i){var x=document.getElementById(i);return x?x.value:'';}
-    openItemForm({item:it,section:b.dataset.c,pre:{title:g('f-title'),desc:g('f-desc'),area:g('f-area'),link:g('f-link'),addr:g('f-addr'),memo:g('f-memo'),closed:readClosed()}});});
+    var pr={title:g('f-title'),desc:g('f-desc'),area:g('f-area'),link:g('f-link'),addr:g('f-addr'),memo:g('f-memo'),closed:readClosed()};if(document.getElementById('f-ja')){pr.ja=g('f-ja');pr.store=g('f-store');}if(formImg!==undefined)pr.img=formImg;
+    openItemForm({item:it,section:b.dataset.c,pre:pr});});
   setTimeout(function(){var f=document.getElementById(!it&&!isMust&&!val('title')&&!val('link')?'f-link':'f-title');if(f)f.focus();},30);
   /* 구글 지도 링크만 들고 열렸으면(빠른 등록에서 못 불러온 경우) 여기서 한 번 더 불러와요 */
   if(!it&&pre.link&&isGmap(pre.link)&&!pre.title)setTimeout(function(){formGmap({url:pre.link,name:''});},60);
@@ -2678,6 +2752,9 @@ var saveItem=guarded(function(btn){
     var tt=v('f-title');
     if(!tt){toast('이름을 입력해 주세요.');return;}
     data={title:tt,memo:v('f-memo'),link:v('f-link')};
+    if(formImg!==undefined&&document.getElementById('f-img'))data.img=formImg;
+    if(document.getElementById('f-ja')){data.ja=v('f-ja');data.store=v('f-store');if(!id)data.kind='shop';}
+    else if(!id&&s.key==='must')data.kind=window.mustKind==='shop'?'shop':'todo';
     var wb=document.querySelector('#f-who [aria-pressed=true]');if(wb){data.who=wb.dataset.who;}
     if(!document.getElementById('f-link'))data.link='';
     if(document.getElementById('f-addr'))data.addr=v('f-addr');
@@ -3126,6 +3203,10 @@ document.addEventListener('click',function(e){
   else if(a==='dqslot'){var on=el.getAttribute('aria-pressed')==='true';el.parentNode.querySelectorAll('.cp').forEach(function(b){b.setAttribute('aria-pressed','false');});el.setAttribute('aria-pressed',String(!on));}
   else if(a==='dqsave'){saveDrop(el.dataset.id);}
   else if(a==='saveitem'){saveItem(el);}
+  else if(a==='shopview'){if(e.target.closest('a'))return;openShopView(itemFrom(el));}
+  else if(a==='shopedit'){var si=itemFrom(el);closeModal();if(si)openItemForm({item:si});}
+  else if(a==='shopja'){shopTranslate();}
+  else if(a==='imgrm'){formImg='';imgFormSet('');}
   else if(a==='fdel'){if(el.dataset.armed){var di=items.filter(function(x){return x.id===el.dataset.id;})[0];closeModal();if(di)delItem(di);}else{el.dataset.armed='1';el.textContent='정말 삭제';}}
   else if(a==='copy'){haptic();copyText(el.dataset.v||'');}
   else if(a==='editbook'){if(!canWrite){toast('보기 전용이에요.');return;}openBookForm();}
