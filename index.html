@@ -347,6 +347,7 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .ev.on .rm{right:52px;top:2px}.ev.on .dh{right:4px;top:2px}
 
 .ev-m .tag{border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--muted)}
+.ev-leg-w{display:flex;align-items:baseline;gap:6px;margin-top:8px}.ev-leg-w .ev-leg{display:inline;margin-top:0}.ev-leg-g{font-size:11px;color:var(--ink,inherit);text-decoration:none;font-weight:600;white-space:nowrap}
 .ev-leg{display:block;background:none;border:0;padding:0;min-height:0;text-align:left;font-family:inherit;margin-top:8px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .ev-m a{color:var(--ink);text-underline-offset:3px}
 .ev-m select{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 8px;min-height:26px;font-size:12px}
@@ -1099,9 +1100,12 @@ function rtHtml(t,its,a,b){
   if(!kk&&rtTr(v[2])&&v[0]>0&&v[4]===''&&v[5]!==2&&!rtBusy[k+'#f']){rtBusy[k+'#f']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   if(!kk&&v[2]==='t'&&v[0]>0&&v[4]==null&&!rtBusy[k+'#l']){rtBusy[k+'#l']=1;rtBusy[k]=0;rtAsk(t.id,pa,pb,km,k,rtWhen(t,b));}
   var lab=m==='x'?'택시':RT_NAME[v[2]]||RT_NAME[m]||'차',wk=rtTr(v[2])&&v[4]==='',txt=v[0]>0?(rtTr(v[2])&&v[4]?v[4]+' ·':wk?'도보':lab)+' '+rtDist(v[0])+' · '+rtDur(v[1])+fare+(wk?' (걷는 게 빨라요)':''):lab+' 길 없음';/* 대중교통으로 물었는데 탈 게 없으면 구글이 걷는 길만 줘요 */
+  /* 일본은 구글이 앱 밖으로 대중교통 시간표를 안 줘서(걷는 길만 와요) 탈 거라고 고른 구간은 구글 지도 길찾기로 바로 보내요 */
+  var gl='';if(wk&&abroad()){txt=(RT_NAME[m]||'대중교통')+' · 시간은 구글 지도에서';gl=' <a class="ev-leg-g" href="https://www.google.com/maps/dir/?api=1&amp;origin='+pa.y+','+pa.x+'&amp;destination='+pb.y+','+pb.x+'&amp;travelmode=transit" target="_blank" rel="noopener">보기 ›</a>';}
   if(!(v[0]>0)&&!pick&&!canWrite)return '';
-  if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+'</div>';
-  return '<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
+  if(!canWrite)return '<div class="ev-leg"><span aria-hidden="true">↓ </span>'+txt+gl+'</div>';
+  var bt='<button type="button" class="ev-leg" data-act="legm" data-k="'+esc(lk)+'" data-m="'+m+'" data-p="'+pick+'" aria-label="이동 방법 바꾸기"><span aria-hidden="true">↓ </span>'+txt+'</button>';
+  return gl?'<div class="ev-leg-w">'+bt+gl+'</div>':bt;
 }
 function rtWhen(t,b){if(!t.startDate)return '';var d=addDays(t.startDate,Math.max(1,effDay(b,t)||1)-1),tm=/^\d\d:\d\d$/.test(b.time||'')?b.time:'10:00',x=new Date(d+'T'+tm+':00');if(isNaN(x)||x.getTime()<Date.now()+60000)x=new Date(Date.now()+120000);return x.toISOString();}
 function rtAsk(tid,a,b,m,k,when){if((m==='k'?rtOffK:rtOff)||rtBusy[k])return;rtBusy[k]=1;rtQ.push([tid,a,b,m,k,when]);rtPump();}
