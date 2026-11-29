@@ -354,7 +354,8 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .it.ck .it-m .it-t,.it.ck .it-t{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 /* 쇼핑 리스트: 사진 | 한국어 이름 / 일본어 이름 / 메모 / 파는 곳 */
 .it.sp .it-r{align-items:flex-start;padding-top:12px;padding-bottom:12px}
-.it.sp .chk{margin-top:2px}
+.it.sp .chk{margin-top:2px}.it.sp .sp-ed{align-self:flex-start;display:flex!important}
+.sp-tabs{gap:6px}.sp-tabs button{padding:5px 0;font-size:13px}.sp-tabs button i{font-style:normal;opacity:.55;font-weight:500;margin-left:2px}
 .sp-img{flex:none;width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--soft);margin-right:12px;display:grid;place-items:center;color:var(--muted);cursor:pointer}
 .sp-img img{width:100%;height:100%;object-fit:cover;display:block}.sp-img svg{width:22px;height:22px}
 .sp-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere}
@@ -1283,14 +1284,17 @@ function shopRowHTML(it,s){
   if(it.img)h+='<button type="button" class="sp-img" data-act="shopview" aria-label="크게 보기"><img src="'+esc(it.img)+'" alt="" loading="lazy"></button>';
   else if(canWrite)h+='<button type="button" class="sp-img" data-act="edit" aria-label="사진 넣기" title="사진 넣기">'+PHOTO_SVG+'</button>';
   var note=it.memo?linkify(it.memo):'';
-  h+='<div class="sp-m" data-act="shopview" role="button" tabindex="0"><span class="sp-k">'+esc(it.title)+(it.both?'<em class="both">둘 다</em>':'')+'</span>'
+  h+='<div class="sp-m" data-act="shopview" role="button" tabindex="0"><span class="sp-k">'+esc(it.title)+'</span>'
     +(it.ja?'<span class="sp-j" lang="ja">'+esc(it.ja)+'</span>':'')
     +(note?'<span class="sp-n">'+note+'</span>':'')
     +(it.store?'<span class="sp-st">'+esc(it.store)+'</span>':'')+'</div>';
-  h+='<span class="it-ed mv"><button class="ib ed" data-act="edit" aria-label="수정" title="수정">'+EDIT_SVG+'</button><button class="ib ed'+(armed===it.id?' warn':'')+'" data-act="del" aria-label="'+(armed===it.id?'한 번 더 누르면 삭제':'삭제')+'" title="삭제">'+(armed===it.id?'<b>삭제</b>':TRASH_SVG)+'</button></span>';
+  if(canWrite)h+='<span class="it-ed sp-ed"><button class="ib ed'+(armed===it.id?' warn':'')+'" data-act="del" aria-label="'+(armed===it.id?'한 번 더 누르면 삭제':'삭제')+'" title="삭제">'+(armed===it.id?'<b>삭제</b>':TRASH_SVG)+'</button></span>';
   return h+'</div></article>';
 }
-function shopShared(i){return !!i.both||!i.createdBy||!members[i.createdBy]||(i.createdAt||0)<1795922400000;}
+var shopTab=null;
+/* 누구 칸인지: 둘 다 살 거면 'both', 아니면 주인(owner, 없으면 적은 사람). 지금 멤버가 아니면 '둘 다' 칸에 보여요 */
+function shopOwner(i){var o=i.owner||i.createdBy;return (i.both||!o||!members[o])?'both':o;}
+function shopTabNow(){if(shopTab&&(shopTab==='both'||members[shopTab]))return shopTab;return members[uid]?uid:'both';}
 function openShopView(it){
   if(!it)return;
   modal.innerHTML='<div class="card shv" data-id="'+esc(it.id)+'">'+(it.img?'<img src="'+esc(it.img)+'" alt="">':'')
@@ -1386,9 +1390,13 @@ function renderSection(key,its,t){
   if(key==='food'&&canWrite&&useKakao())h+='<button class="rc-open" data-act="rcopen">맛집 추천 보기 <span aria-hidden="true">›</span></button>';
   if(key==='must'&&window.mustKind!=='shop'){h+='<div class="areaf"><button data-act="mustf" data-v="" aria-pressed="'+(!mustMine)+'">전체</button><button data-act="mustf" data-v="1" aria-pressed="'+mustMine+'">내 할 일</button></div>';if(mustMine)list=list.filter(function(i){return i.who?i.who===uid:!(i.doneBy&&i.doneBy[uid]);});}
   if(key==='must')list=list.filter(function(i){return i.kind!=='note'&&(i.kind==='shop'?'shop':'todo')===(window.mustKind==='shop'?'shop':'todo');});
-  /* 쇼핑 리스트: 각자 자기가 적은 것만, '둘 다 살 거'는 둘 다 보여요.
-     이 기능 전에 적은 것(11/29 12:20 이전)과 지금 멤버가 아닌 사람이 적은 것은 둘 다 보여요 */
-  if(key==='must'&&window.mustKind==='shop')list=list.filter(function(i){return shopShared(i)||i.createdBy===uid;});
+  /* 쇼핑 리스트: 다 같이 보고, 탭으로 둘 다 · 사람별로 나눠 봐요 */
+  if(key==='must'&&window.mustKind==='shop'&&!all){
+    var tabs=['both'].concat(memberIds()),cnt={};list.forEach(function(i){var o=shopOwner(i);cnt[o]=(cnt[o]||0)+1;});
+    var cur=shopTabNow();
+    h+='<div class="kseg sp-tabs" role="tablist">'+tabs.map(function(k){return '<button type="button" role="tab" data-act="shoptab" data-v="'+esc(k)+'" aria-pressed="'+(cur===k)+'">'+esc(k==='both'?'둘 다':nameOf(k))+(cnt[k]?' <i>'+cnt[k]+'</i>':'')+'</button>';}).join('')+'</div>';
+    list=list.filter(function(i){return shopOwner(i)===cur;});
+  }
   if(!list.length)return h+'<div class="empty">'+esc(EMPTY[all?'all':key]||EMPTY.all)+'</div>';
   list.sort(function(x,y){var cx=isConf(x)&&!secOf(x.section).check?1:0,cy=isConf(y)&&!secOf(y.section).check?1:0;var mx=x.section==='must'?1:0,my=y.section==='must'?1:0;return mx-my||((x.done?1:0)-(y.done?1:0))||(areaRank(x)-areaRank(y))||String(x.area||'').localeCompare(String(y.area||''))||cy-cx||(x.createdAt||0)-(y.createdAt||0);});
   if(useMap()&&key!=='must'&&list.length){
@@ -2626,7 +2634,7 @@ function openItemForm(opts){
   if(isShop){
     h+='<label>일본어 이름 <small class="mut">가게에서 이 이름을 크게 보여 줘요</small><span class="f-ja"><input id="f-ja" lang="ja" maxlength="120" placeholder="예) 太田胃散〈分包〉50包" value="'+esc(val('ja'))+'"><button type="button" class="btn sm" data-act="shopja">번역</button></span></label>';
     var stores=[];items.forEach(function(x){if(x.kind==='shop'&&x.tripId===tripId&&x.store&&stores.indexOf(x.store)<0)stores.push(x.store);});
-    var bo='both' in pre?!!pre.both:!!(it&&it.both);
+    var bo='both' in pre?!!pre.both:it?!!it.both:shopTabNow()==='both';
     h+='<div class="pk-c"><button type="button" class="cp" id="f-both" aria-pressed="'+bo+'">둘 다 살 거</button></div>';
     h+='<label>파는 곳<input id="f-store" maxlength="40" placeholder="예) 드럭스토어, 무인양품" list="f-stores" value="'+esc(val('store'))+'"></label>'+(stores.length?'<datalist id="f-stores">'+stores.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>':'');
   }
@@ -2792,7 +2800,7 @@ var saveItem=guarded(function(btn){
     if(!tt){toast('이름을 입력해 주세요.');return;}
     data={title:tt,memo:v('f-memo'),link:v('f-link')};
     if(formImg!==undefined&&document.getElementById('f-img'))data.img=formImg;
-    if(document.getElementById('f-ja')){data.ja=v('f-ja');data.store=v('f-store');var fb=document.getElementById('f-both');data.both=!!(fb&&fb.getAttribute('aria-pressed')==='true');if(!id)data.kind='shop';}
+    if(document.getElementById('f-ja')){data.ja=v('f-ja');data.store=v('f-store');var fb=document.getElementById('f-both');data.both=!!(fb&&fb.getAttribute('aria-pressed')==='true');if(!id){data.kind='shop';var st=shopTabNow();if(!data.both)data.owner=st==='both'?uid:st;}}
     else if(!id&&s.key==='must')data.kind=window.mustKind==='shop'?'shop':'todo';
     var wb=document.querySelector('#f-who [aria-pressed=true]');if(wb){data.who=wb.dataset.who;}
     if(!document.getElementById('f-link'))data.link='';
@@ -2848,6 +2856,7 @@ var quickSave=guarded(function(sec,txt,sh,gp){
   if(sh){link=sh.url;addr=sh.addr||(gp&&gp.addr)||'';area=sh.area||(gp&&gp.addr?areaFromAddr(gp.addr):'');title=sh.name;}
   var data={tripId:tripId,section:s.key,title:s.key==='must'?title.slice(0,2000):title.slice(0,80),memo:'',desc:'',link:link,status:'idea',done:false,likes:{},createdBy:uid,createdAt:Date.now()};
   if(s.key==='must')data.kind=window.mustKind==='shop'?'shop':'todo';
+  if(data.kind==='shop'){var st=shopTabNow();if(st==='both')data.both=true;else data.owner=st;}
   if(DESC[s.key]){data.area=area;if(addr)data.addr=addr;if(gp&&gp.t)data.desc=gp.t;if(gp&&gp.h)data.memo=gp.h;if(gp&&gp.y!=null&&gp.x!=null){data.geo={x:+gp.x,y:+gp.y,g:1};addr=addr||'-';}}
   if(dupStop(data))return;
   if(s.sched){data.day=0;data.time='';}
@@ -3245,6 +3254,7 @@ document.addEventListener('click',function(e){
   else if(a==='shopview'){if(e.target.closest('a'))return;openShopView(itemFrom(el));}
   else if(a==='shopedit'){var si=itemFrom(el);closeModal();if(si)openItemForm({item:si});}
   else if(a==='shopja'){shopTranslate();}
+  else if(a==='shoptab'){shopTab=el.dataset.v;armed=null;render();}
   else if(a==='aikey'){aiKeyForm();}
   else if(a==='aikeysave'){aiKeySave();}
   else if(a==='airead'){aiRead(formImg!==undefined?formImg:(itemFrom(el)||{}).img);}
