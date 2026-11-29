@@ -1277,16 +1277,13 @@ var CHECK_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 var HEART='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6-3.8-6-8A3.4 3.4 0 0 1 10 6.4 3.4 3.4 0 0 1 16 8.5c0 4.2-6 8-6 8z" stroke-linejoin="round"/></svg>';
 /* 쇼핑 리스트 한 줄: 체크 | 사진 | 한국어 이름, 일본어 이름, 메모, 파는 곳. 줄을 누르면 가게에서 보여 줄 화면이 떠요 */
 function shopRowHTML(it,s){
-  var myOn=it.who?!!it.done:!!(it.doneBy&&it.doneBy[uid]);
-  var h='<article class="it ck sp'+(it.done?' done':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
-  h+='<button class="chk" role="checkbox" aria-checked="'+myOn+'" aria-label="'+esc(it.who?'샀어요':'내가 샀어요')+'" data-act="check">'+CHECK_SVG+'</button>';
+  var myOn=it.both?!!(it.doneBy&&it.doneBy[uid]):!!it.done;/* 둘 다 살 거는 각자 체크해요 */
+  var h='<article class="it ck sp'+(myOn?' done':'')+'" data-id="'+esc(it.id)+'"><div class="it-r">';
+  h+='<button class="chk" role="checkbox" aria-checked="'+myOn+'" aria-label="샀어요" data-act="check">'+CHECK_SVG+'</button>';
   if(it.img)h+='<button type="button" class="sp-img" data-act="shopview" aria-label="크게 보기"><img src="'+esc(it.img)+'" alt="" loading="lazy"></button>';
   else if(canWrite)h+='<button type="button" class="sp-img" data-act="edit" aria-label="사진 넣기" title="사진 넣기">'+PHOTO_SVG+'</button>';
-  var who='';
-  if(it.who)who=esc(nameOf(it.who))+' 담당';
-  else if(memberIds().length>1&&it.doneBy&&Object.keys(it.doneBy).some(function(m){return it.doneBy[m];}))who=memberIds().filter(function(m){return it.doneBy[m];}).map(function(m){return esc(nameOf(m))+' ✓';}).join(' · ');
-  var note=[it.memo?linkify(it.memo):'',who].filter(Boolean).join(' · ');
-  h+='<div class="sp-m" data-act="shopview" role="button" tabindex="0"><span class="sp-k">'+esc(it.title)+'</span>'
+  var note=it.memo?linkify(it.memo):'';
+  h+='<div class="sp-m" data-act="shopview" role="button" tabindex="0"><span class="sp-k">'+esc(it.title)+(it.both?'<em class="both">둘 다</em>':'')+'</span>'
     +(it.ja?'<span class="sp-j" lang="ja">'+esc(it.ja)+'</span>':'')
     +(note?'<span class="sp-n">'+note+'</span>':'')
     +(it.store?'<span class="sp-st">'+esc(it.store)+'</span>':'')+'</div>';
@@ -1386,8 +1383,10 @@ function renderSection(key,its,t){
   if(false)list=list.filter(function(i){return i.area===areaFilter;});
   if(key==='must'&&!all)h=mustKindHTML()+h;
   if(key==='food'&&canWrite&&useKakao())h+='<button class="rc-open" data-act="rcopen">맛집 추천 보기 <span aria-hidden="true">›</span></button>';
-  if(key==='must'){h+='<div class="areaf"><button data-act="mustf" data-v="" aria-pressed="'+(!mustMine)+'">전체</button><button data-act="mustf" data-v="1" aria-pressed="'+mustMine+'">내 할 일</button></div>';if(mustMine)list=list.filter(function(i){return i.who?i.who===uid:!(i.doneBy&&i.doneBy[uid]);});}
+  if(key==='must'&&window.mustKind!=='shop'){h+='<div class="areaf"><button data-act="mustf" data-v="" aria-pressed="'+(!mustMine)+'">전체</button><button data-act="mustf" data-v="1" aria-pressed="'+mustMine+'">내 할 일</button></div>';if(mustMine)list=list.filter(function(i){return i.who?i.who===uid:!(i.doneBy&&i.doneBy[uid]);});}
   if(key==='must')list=list.filter(function(i){return i.kind!=='note'&&(i.kind==='shop'?'shop':'todo')===(window.mustKind==='shop'?'shop':'todo');});
+  /* 쇼핑 리스트: 각자 자기가 적은 것만, '둘 다 살 거'는 둘 다 보여요 */
+  if(key==='must'&&window.mustKind==='shop')list=list.filter(function(i){return i.both||!i.createdBy||i.createdBy===uid;});
   if(!list.length)return h+'<div class="empty">'+esc(EMPTY[all?'all':key]||EMPTY.all)+'</div>';
   list.sort(function(x,y){var cx=isConf(x)&&!secOf(x.section).check?1:0,cy=isConf(y)&&!secOf(y.section).check?1:0;var mx=x.section==='must'?1:0,my=y.section==='must'?1:0;return mx-my||((x.done?1:0)-(y.done?1:0))||(areaRank(x)-areaRank(y))||String(x.area||'').localeCompare(String(y.area||''))||cy-cx||(x.createdAt||0)-(y.createdAt||0);});
   if(useMap()&&key!=='must'&&list.length){
@@ -2625,6 +2624,8 @@ function openItemForm(opts){
   if(isShop){
     h+='<label>일본어 이름 <small class="mut">가게에서 이 이름을 크게 보여 줘요</small><span class="f-ja"><input id="f-ja" lang="ja" maxlength="120" placeholder="예) 太田胃散〈分包〉50包" value="'+esc(val('ja'))+'"><button type="button" class="btn sm" data-act="shopja">번역</button></span></label>';
     var stores=[];items.forEach(function(x){if(x.kind==='shop'&&x.tripId===tripId&&x.store&&stores.indexOf(x.store)<0)stores.push(x.store);});
+    var bo='both' in pre?!!pre.both:!!(it&&it.both);
+    h+='<div class="pk-c"><button type="button" class="cp" id="f-both" aria-pressed="'+bo+'">둘 다 살 거</button></div>';
     h+='<label>파는 곳<input id="f-store" maxlength="40" placeholder="예) 드럭스토어, 무인양품" list="f-stores" value="'+esc(val('store'))+'"></label>'+(stores.length?'<datalist id="f-stores">'+stores.map(function(x){return '<option value="'+esc(x)+'">';}).join('')+'</datalist>':'');
   }
   if(DESC[sec])h+='<label>'+DESC[sec][0]+'<input id="f-desc" maxlength="80" placeholder="'+esc(DESC[sec][1])+'" value="'+esc(val('desc'))+'"></label>';
@@ -2632,7 +2633,7 @@ function openItemForm(opts){
     h+='<label>위치<input id="f-area" maxlength="30" placeholder="'+esc(areaEx(3).length?'예) '+areaEx(3).join(', '):'예) 동네 이름')+'" value="'+esc(val('area'))+'"></label>';
     var AG=areaGroups();if(AG.length){h+='<div class="areas">';AG.forEach(function(g){h+='<div class="ag"><span class="agl">'+g[0]+'</span>';g.slice(1).forEach(function(a){h+='<button type="button" class="cp" data-area="'+esc(a)+'">'+esc(a)+'</button>';});h+='</div>';});h+='</div>';}
   }
-  if(isMust){var cw=it?(it.who||''):(pre.who||'');h+='<div><div class="lab2">'+(isShop?'누가 살까요?':'누가 할까요?')+'</div><div class="pk-c" id="f-who"><button type="button" class="cp" data-who="" aria-pressed="'+(!cw)+'">같이 (각자 체크)</button>';memberIds().forEach(function(m){h+='<button type="button" class="cp" data-who="'+esc(m)+'" aria-pressed="'+(cw===m)+'">'+esc(nameOf(m))+'</button>';});h+='</div></div>';}
+  if(isMust&&!isShop){var cw=it?(it.who||''):(pre.who||'');h+='<div><div class="lab2">'+(isShop?'누가 살까요?':'누가 할까요?')+'</div><div class="pk-c" id="f-who"><button type="button" class="cp" data-who="" aria-pressed="'+(!cw)+'">같이 (각자 체크)</button>';memberIds().forEach(function(m){h+='<button type="button" class="cp" data-who="'+esc(m)+'" aria-pressed="'+(cw===m)+'">'+esc(nameOf(m))+'</button>';});h+='</div></div>';}
   if(!isMust)h+='<label>주소 <small class="mut">지도 위치에 써요. 지도 공유 내용을 붙여넣으면 자동으로 들어가요</small><input id="f-addr" maxlength="120" placeholder="'+esc(addrEx())+'" value="'+esc(val('addr'))+'"></label>';
   if(!isMust)h+='<div class="geo-f"><span id="f-geo-st"></span><button type="button" class="lb" data-act="fgeo">지도에서 위치 고르기</button></div><div id="f-geo-box"></div>';
   h+='<label>메모<textarea id="f-memo" maxlength="400" placeholder="'+(isShop?'예) 속쓰림·더부룩할 때, 3개':'영업시간, 가격, 예약 여부, 가고 싶은 이유')+'">'+esc(val('memo'))+'</textarea></label>';
@@ -2641,12 +2642,13 @@ function openItemForm(opts){
   modal.innerHTML=h;modal.className='on';
   modal.querySelectorAll('[data-area]').forEach(function(b){b.addEventListener('click',function(){var f=document.getElementById('f-area');if(f){f.value=b.dataset.area;syncArea();}});});
   var fa=document.getElementById('f-area');if(fa){fa.addEventListener('input',syncArea);syncArea();}
+  var fbo=document.getElementById('f-both');if(fbo)fbo.addEventListener('click',function(){fbo.setAttribute('aria-pressed',String(fbo.getAttribute('aria-pressed')!=='true'));});
   var fwh=document.getElementById('f-who');if(fwh)fwh.addEventListener('click',function(e){var b=e.target.closest('[data-who]');if(!b)return;fwh.querySelectorAll('[data-who]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});});
   var fcl=document.getElementById('f-closed');if(fcl)fcl.addEventListener('click',function(e){var b=e.target.closest('[data-dow]');if(b)b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));});
   var fc=document.getElementById('f-cats');
   if(fc)fc.addEventListener('click',function(e){var b=e.target.closest('.mchip');if(!b)return;
     function g(i){var x=document.getElementById(i);return x?x.value:'';}
-    var pr={title:g('f-title'),desc:g('f-desc'),area:g('f-area'),link:g('f-link'),addr:g('f-addr'),memo:g('f-memo'),closed:readClosed()};if(document.getElementById('f-ja')){pr.ja=g('f-ja');pr.store=g('f-store');}if(formImg!==undefined)pr.img=formImg;
+    var pr={title:g('f-title'),desc:g('f-desc'),area:g('f-area'),link:g('f-link'),addr:g('f-addr'),memo:g('f-memo'),closed:readClosed()};if(document.getElementById('f-ja')){pr.ja=g('f-ja');pr.store=g('f-store');var fb=document.getElementById('f-both');pr.both=!!(fb&&fb.getAttribute('aria-pressed')==='true');}if(formImg!==undefined)pr.img=formImg;
     openItemForm({item:it,section:b.dataset.c,pre:pr});});
   setTimeout(function(){var f=document.getElementById(!it&&!isMust&&!val('title')&&!val('link')?'f-link':'f-title');if(f)f.focus();},30);
   /* 구글 지도 링크만 들고 열렸으면(빠른 등록에서 못 불러온 경우) 여기서 한 번 더 불러와요 */
@@ -2788,7 +2790,7 @@ var saveItem=guarded(function(btn){
     if(!tt){toast('이름을 입력해 주세요.');return;}
     data={title:tt,memo:v('f-memo'),link:v('f-link')};
     if(formImg!==undefined&&document.getElementById('f-img'))data.img=formImg;
-    if(document.getElementById('f-ja')){data.ja=v('f-ja');data.store=v('f-store');if(!id)data.kind='shop';}
+    if(document.getElementById('f-ja')){data.ja=v('f-ja');data.store=v('f-store');var fb=document.getElementById('f-both');data.both=!!(fb&&fb.getAttribute('aria-pressed')==='true');if(!id)data.kind='shop';}
     else if(!id&&s.key==='must')data.kind=window.mustKind==='shop'?'shop':'todo';
     var wb=document.querySelector('#f-who [aria-pressed=true]');if(wb){data.who=wb.dataset.who;}
     if(!document.getElementById('f-link'))data.link='';
@@ -2916,7 +2918,7 @@ function mateHTML(){var o=memberIds().filter(function(k){return k!==uid;}).map(n
 function memberIds(){var ids=Object.keys(members);return ids.length?ids:(uid?[uid]:[]);}
 var mustMine=false;
 var toggleCheck=guarded(function(it){
-  if(it.who)return db.doc('items/'+it.id).update({done:!it.done});
+  if(it.who||(it.kind==='shop'&&!it.both))return db.doc('items/'+it.id).update({done:!it.done});
   var by=Object.assign({},it.doneBy||{}),p={};by[uid]=!by[uid];p[uid]=by[uid];
   var all=memberIds().every(function(m){return by[m];});
   return db.doc('items/'+it.id).update({doneBy:p,done:all});
