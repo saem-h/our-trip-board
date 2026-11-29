@@ -368,6 +368,7 @@ body.cdrag,body.cdrag *{cursor:grabbing!important;-webkit-user-select:none;user-
 .shv-j{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",var(--font-body);font-weight:700;font-size:26px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .shv-k{font-size:14px;color:var(--muted);line-height:1.45}
 .shv-k b{color:var(--ink);font-weight:700}
+.f-ai{display:flex;flex-direction:column;gap:6px;font-size:12px}.f-ai .lb{align-self:flex-start;cursor:pointer}
 .f-ja{display:flex;gap:8px;align-items:center}.f-ja input{flex:1;min-width:0}.f-ja .btn{flex:none}
 .f-img{display:flex;flex-direction:column;gap:8px}.f-img img{max-width:100%;max-height:180px;object-fit:contain;border-radius:12px;border:1px solid var(--line);align-self:flex-start}.f-img-b{display:flex;gap:14px}.f-img .lb{cursor:pointer}
 .add-b.qimg{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.add-b.qimg svg{width:20px;height:20px}
@@ -902,7 +903,7 @@ function ensureMember(){
   }).then(function(){
     fsRoot=root;try{localStorage.setItem('tb_lastb',BOARD);}catch(e){}
     if(inv)history.replaceState(null,'','/?b='+BOARD);
-    root.get().then(function(d){window.TB_INV=(d.data()||{}).invite||'';}).catch(function(){});
+    root.get().then(function(d){window.TB_INV=(d.data()||{}).invite||'';window.TB_AIKEY=(d.data()||{}).aiKey||'';}).catch(function(){});
     myBoard(BOARD).set({at:Date.now()},{merge:true}).catch(function(){});
     root.collection('trips').get().then(function(q){var n=[];q.forEach(function(d){var t=d.data();if(t&&t.name&&!t.archived)n.push(t.name);});
       if(n.length)myBoard(BOARD).set({name:n.join(' · ')},{merge:true}).catch(function(){});}).catch(function(){});
@@ -2477,11 +2478,43 @@ var BELL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 var formImg,PHOTO_SVG='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="15" height="11" rx="2.5"/><path d="M7 5l1.2-2h3.6L13 5"/><circle cx="10" cy="10.5" r="3"/></svg>';
 function imgShrink(file,cb){if(!file)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var q=.7,d=c.toDataURL('image/jpeg',q);while(d.length>120000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q);}cb(d);};im.onerror=function(){toast('사진을 읽지 못했어요');};im.src=r.result;};r.readAsDataURL(file);}
 function imgFormHTML(src){return '<div class="f-img" id="f-img">'+imgFormInner(src)+'</div>';}
-function imgFormInner(src){return (src?'<img src="'+esc(src)+'" alt="">':'')+'<div class="f-img-b"><label class="lb">'+(src?'사진 바꾸기':'사진 넣기 (캡처)')+'<input type="file" accept="image/*" id="f-imgf" hidden></label>'+(src?'<button type="button" class="lb" data-act="imgrm">사진 빼기</button>':'')+'</div>';}
+function imgFormInner(src){return (src?'<img src="'+esc(src)+'" alt="">':'')+'<div class="f-img-b"><label class="lb">'+(src?'사진 바꾸기':'사진 넣기 (캡처)')+'<input type="file" accept="image/*" id="f-imgf" hidden></label>'+(src?'<button type="button" class="lb" data-act="imgrm">사진 빼기</button>':'')+'</div>'+aiFormHTML(src);}
+/* 사진으로 이름 채우기: 구글 Gemini가 캡처를 읽고 한국어·일본어 이름, 파는 곳, 한 줄 설명을 빈칸에만 채워요.
+   키는 보드 문서(aiKey)에 저장돼서 이 보드 사람들만 읽을 수 있어요 */
+function aiOn(){return !!window.TB_AIKEY;}
+function aiFormHTML(src){
+  if(aiOn())return src?'<div class="f-ai"><button type="button" class="lb" data-act="airead">사진으로 이름 다시 채우기</button><span class="mut" id="f-ai-st"></span></div>':'';
+  if(!window.TB_BOARD||!canWrite)return '';
+  return '<div class="f-ai" id="f-ai-k"><button type="button" class="lb" data-act="aikey">사진으로 이름 자동 채우기 켜기</button></div>';
+}
+function aiKeyForm(){
+  var b=document.getElementById('f-ai-k');if(!b)return;
+  b.innerHTML='<span class="mut">구글 AI Studio에서 만든 API 키를 붙여넣어 주세요</span><span class="f-ja"><input id="f-aikey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"><button type="button" class="btn sm" data-act="aikeysave">저장</button></span>';
+  var f=document.getElementById('f-aikey');if(f)f.focus();
+}
+function aiKeySave(){
+  var f=document.getElementById('f-aikey'),v=f?f.value.trim():'';if(!/^[A-Za-z0-9_\-]{20,}$/.test(v)){toast('키 모양이 아니에요. 다시 붙여넣어 주세요');return;}
+  var r=pRoot();if(!r)return;
+  r.update({aiKey:v}).then(function(){window.TB_AIKEY=v;toast('켰어요. 이제 사진을 넣으면 이름이 채워져요');imgFormSet(formImg||'');if(formImg)aiRead(formImg);},function(){toast('저장하지 못했어요');});
+}
+function aiRead(d){
+  if(!aiOn()||!d)return;
+  var st=document.getElementById('f-ai-st');if(st)st.textContent='사진 읽는 중…';else toast('사진 읽는 중…');
+  var prompt='여행 중에 살 물건을 찍은 캡처야. 사진 속 상품 하나를 골라 JSON 하나로만 답해. 형식: {"ko":"한국어 상품명 (브랜드+제품+용량, 짧게)","ja":"일본 매장 직원에게 보여 줄 일본어 상품명 (포장에 적힌 정식 이름 그대로)","store":"살 수 있는 곳 종류 (예: 드럭스토어, 무인양품, 돈키호테, 편의점). 모르면 빈 문자열","memo":"용도나 특징 한 줄 (짧게). 모르면 빈 문자열"}';
+  fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':window.TB_AIKEY},
+    body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}},{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})})
+  .then(function(r){return r.json();}).then(function(j){
+    if(j&&j.error){var s1=document.getElementById('f-ai-st');if(s1)s1.textContent='';toast(/API_KEY|PERMISSION|key/i.test(JSON.stringify(j.error))?'AI 키가 맞지 않아요. 키를 다시 확인해 주세요':'지금은 사진을 못 읽어요. 직접 적어 주세요');return;}
+    var tx=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(function(x){return x.text||'';}).join('');
+    var o=JSON.parse(tx.replace(/^```(json)?|```$/g,'').trim());
+    var n=0;[['f-title',o.ko],['f-ja',o.ja],['f-store',o.store],['f-memo',o.memo]].forEach(function(p){var e=document.getElementById(p[0]),v=String(p[1]||'').trim();if(e&&v&&!e.value.trim()){e.value=v;n++;}});
+    var s2=document.getElementById('f-ai-st');if(s2)s2.textContent='';toast(n?'사진을 읽고 채웠어요. 맞는지 확인해 주세요':'채울 빈칸이 없거나 사진에서 상품을 못 찾았어요');
+  }).catch(function(){var s2=document.getElementById('f-ai-st');if(s2)s2.textContent='';toast('사진을 읽지 못했어요. 직접 적어 주세요');});
+}
 function imgFormSet(src){var b=document.getElementById('f-img');if(b)b.innerHTML=imgFormInner(src);}
 document.addEventListener('change',function(e){var t=e.target;if(!t||!t.files||!t.files[0])return;
-  if(t.id==='f-imgf')imgShrink(t.files[0],function(d){formImg=d;imgFormSet(d);});
-  else if(t.dataset&&t.dataset.qimg)imgShrink(t.files[0],function(d){openItemForm({section:'must',pre:{img:d}});setTimeout(function(){var f=document.getElementById('f-title');if(f)f.focus();},60);});
+  if(t.id==='f-imgf')imgShrink(t.files[0],function(d){formImg=d;imgFormSet(d);aiRead(d);});
+  else if(t.dataset&&t.dataset.qimg)imgShrink(t.files[0],function(d){openItemForm({section:'must',pre:{img:d}});if(aiOn())setTimeout(function(){aiRead(d);},60);else setTimeout(function(){var f=document.getElementById('f-title');if(f)f.focus();},60);});
   t.value='';});
 function closeModal(){modal.className='';modal.innerHTML='';delete modal.dataset.geox;delete modal.dataset.geoy;}
 var MODES=[['plane','비행기'],['train','기차'],['car','자가용'],['rent','렌트카'],['bus','버스'],['ship','배'],['etc','기타']];
@@ -3206,6 +3239,9 @@ document.addEventListener('click',function(e){
   else if(a==='shopview'){if(e.target.closest('a'))return;openShopView(itemFrom(el));}
   else if(a==='shopedit'){var si=itemFrom(el);closeModal();if(si)openItemForm({item:si});}
   else if(a==='shopja'){shopTranslate();}
+  else if(a==='aikey'){aiKeyForm();}
+  else if(a==='aikeysave'){aiKeySave();}
+  else if(a==='airead'){aiRead(formImg!==undefined?formImg:(itemFrom(el)||{}).img);}
   else if(a==='imgrm'){formImg='';imgFormSet('');}
   else if(a==='fdel'){if(el.dataset.armed){var di=items.filter(function(x){return x.id===el.dataset.id;})[0];closeModal();if(di)delItem(di);}else{el.dataset.armed='1';el.textContent='정말 삭제';}}
   else if(a==='copy'){haptic();copyText(el.dataset.v||'');}
